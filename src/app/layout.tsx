@@ -49,6 +49,9 @@ export const metadata: Metadata = {
       "Sevimli manhua va manhwalarni o'zbek tilida onlayn o'qing. Bepul kuniga 7 bob, PRO obuna bilan cheksiz!",
     images: [{ url: "/logo.jpg", width: 800, height: 800, alt: "MANGABOOK" }],
   },
+  verification: {
+    google: "FK-9MXoIBZTaBiSvBYL3L9VVo5dAYaSVpia_cOIQq6I",
+  },
   icons: {
     icon: "/logo.jpg",
   },
