@@ -1,5 +1,4 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { hashPassword } from "./db";
 
 export function isSupabaseConfigured(): boolean {
   return Boolean(
@@ -36,41 +35,20 @@ export async function ensureSupabaseSeeded(): Promise<void> {
   if (!isSupabaseConfigured() || global.__mangabookSupabaseSeeded) return;
   const sb = getSupabase();
 
-  const { count: userCount, error: userErr } = await sb
-    .from("users")
-    .select("*", { count: "exact", head: true });
-  if (userErr) {
-    console.error("Supabase users check error:", userErr.message);
+  // Demo content is seeded only once. Admin accounts are NOT created here:
+  // use `npm run set-admin` to create the admin with your own password.
+  const { data: flag, error: flagErr } = await sb
+    .from("settings")
+    .select("value")
+    .eq("key", "demo_seeded")
+    .maybeSingle();
+  if (flagErr) {
+    console.error("Supabase settings check error:", flagErr.message);
     return;
   }
-
-  if ((userCount ?? 0) === 0) {
-    const futurePro = new Date(
-      Date.now() + 30 * 24 * 3600 * 1000
-    ).toISOString();
-    await sb.from("users").insert([
-      {
-        name: "Admin",
-        email: "admin@mangabook.uz",
-        password_hash: hashPassword("admin123"),
-        role: "admin",
-        pro_until: futurePro,
-      },
-      {
-        name: "Jasur (Bepul)",
-        email: "user@mangabook.uz",
-        password_hash: hashPassword("user123"),
-        role: "user",
-        pro_until: null,
-      },
-      {
-        name: "Sardor (PRO)",
-        email: "pro@mangabook.uz",
-        password_hash: hashPassword("pro123"),
-        role: "user",
-        pro_until: futurePro,
-      },
-    ]);
+  if (flag) {
+    global.__mangabookSupabaseSeeded = true;
+    return;
   }
 
   const { count: seriesCount } = await sb
@@ -264,5 +242,8 @@ export async function ensureSupabaseSeeded(): Promise<void> {
     }
   }
 
+  await sb
+    .from("settings")
+    .upsert({ key: "demo_seeded", value: "1" }, { onConflict: "key" });
   global.__mangabookSupabaseSeeded = true;
 }

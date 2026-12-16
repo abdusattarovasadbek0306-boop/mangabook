@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogIn, UserPlus, Crown, ShieldCheck, User } from "lucide-react";
+import { LogIn, UserPlus } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 
 export default function AuthPage() {
@@ -35,25 +35,6 @@ export default function AuthPage() {
       }
       await refresh();
       router.push(data.user?.role === "admin" ? "/admin" : "/");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const quickLogin = async (demoEmail: string, demoPassword: string) => {
-    setError("");
-    setLoading(true);
-    try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: demoEmail, password: demoPassword }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        await refresh();
-        router.push(data.user?.role === "admin" ? "/admin" : "/");
-      }
     } finally {
       setLoading(false);
     }
@@ -178,50 +159,6 @@ export default function AuthPage() {
           </button>
         </form>
 
-        {/* Quick Demo Test Accounts */}
-        <div className="pt-4 border-t border-slate-800 space-y-2.5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 text-center">
-            Tezkor sinab ko&apos;rish (Demo akkauntlar)
-          </p>
-          <div className="grid grid-cols-1 gap-2">
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => quickLogin("user@mangabook.uz", "user123")}
-              className="flex items-center justify-between rounded-xl border border-slate-800 bg-[#0b0f19] px-3.5 py-2.5 text-xs hover:border-sky-500/50 transition"
-            >
-              <span className="inline-flex items-center gap-2 font-semibold text-slate-200">
-                <User className="w-4 h-4 text-sky-400" />
-                Oddiy o&apos;quvchi (Kuniga 7 bob)
-              </span>
-              <span className="text-slate-500">user@mangabook.uz</span>
-            </button>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => quickLogin("pro@mangabook.uz", "pro123")}
-              className="flex items-center justify-between rounded-xl border border-amber-500/30 bg-amber-500/5 px-3.5 py-2.5 text-xs hover:border-amber-400/60 transition"
-            >
-              <span className="inline-flex items-center gap-2 font-semibold text-amber-300">
-                <Crown className="w-4 h-4 text-amber-400" />
-                PRO obunachi (Cheksiz)
-              </span>
-              <span className="text-slate-500">pro@mangabook.uz</span>
-            </button>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => quickLogin("admin@mangabook.uz", "admin123")}
-              className="flex items-center justify-between rounded-xl border border-purple-500/30 bg-purple-500/5 px-3.5 py-2.5 text-xs hover:border-purple-400/60 transition"
-            >
-              <span className="inline-flex items-center gap-2 font-semibold text-purple-300">
-                <ShieldCheck className="w-4 h-4 text-purple-400" />
-                Admin (Kontent & PRO boshqaruvi)
-              </span>
-              <span className="text-slate-500">admin@mangabook.uz</span>
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   );
