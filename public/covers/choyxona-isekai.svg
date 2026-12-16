@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#064e3b"/>
+      <stop offset="55%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <radialGradient id="lantern" cx="50%" cy="32%" r="42%">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95"/>
+      <stop offset="50%" stop-color="#34d399" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#064e3b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="600" fill="url(#bg)"/>
+  <circle cx="200" cy="190" r="185" fill="url(#lantern)"/>
+  <!-- Traditional eastern roof eaves -->
+  <path d="M20 140 Q200 75 380 140 L360 165 Q200 112 40 165 Z" fill="#0f172a" stroke="#facc15" stroke-width="3"/>
+  <!-- Glowing lanterns -->
+  <line x1="95" y1="145" x2="95" y2="190" stroke="#facc15" stroke-width="3"/>
+  <ellipse cx="95" cy="212" rx="22" ry="28" fill="#fb923c" stroke="#fef08a" stroke-width="3"/>
+  <line x1="305" y1="145" x2="305" y2="190" stroke="#facc15" stroke-width="3"/>
+  <ellipse cx="305" cy="212" rx="22" ry="28" fill="#fb923c" stroke="#fef08a" stroke-width="3"/>
+  <!-- Magical steaming teapot & bowl -->
+  <path d="M130 375 C130 320 270 320 270 375 C270 435 235 462 200 462 C165 462 130 435 130 375 Z" fill="#1e293b" stroke="#38bdf8" stroke-width="4"/>
+  <path d="M150 365 Q200 385 250 365" fill="none" stroke="#facc15" stroke-width="4"/>
+  <!-- Golden steam swirls -->
+  <path d="M175 320 Q155 275 185 245 Q210 220 185 185" fill="none" stroke="#fef08a" stroke-width="6" stroke-linecap="round" opacity="0.85"/>
+  <path d="M225 320 Q245 280 218 250 Q198 225 225 190" fill="none" stroke="#a7f3d0" stroke-width="5" stroke-linecap="round" opacity="0.85"/>
+  <!-- Sparkles -->
+  <g fill="#fef08a">
+    <circle cx="150" cy="235" r="5"/><circle cx="255" cy="245" r="6"/>
+    <circle cx="200" cy="160" r="7"/><circle cx="120" cy="310" r="4"/>
+  </g>
+</svg>

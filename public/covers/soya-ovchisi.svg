@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#050816"/>
+      <stop offset="50%" stop-color="#170b3b"/>
+      <stop offset="100%" stop-color="#090d16"/>
+    </linearGradient>
+    <radialGradient id="portal" cx="50%" cy="38%" r="44%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#7c3aed" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#050816" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="600" fill="url(#bg)"/>
+  <!-- Dimensional gate -->
+  <ellipse cx="200" cy="235" rx="145" ry="175" fill="url(#portal)"/>
+  <ellipse cx="200" cy="235" rx="108" ry="138" fill="none" stroke="#a855f7" stroke-width="5" opacity="0.85"/>
+  <ellipse cx="200" cy="235" rx="84" ry="112" fill="none" stroke="#38bdf8" stroke-width="3" stroke-dasharray="14 8" opacity="0.9"/>
+  <!-- Holographic system UI shards -->
+  <rect x="42" y="92" width="110" height="36" rx="6" fill="#0f172a" fill-opacity="0.7" stroke="#38bdf8" stroke-width="2"/>
+  <line x1="56" y1="106" x2="128" y2="106" stroke="#38bdf8" stroke-width="3"/>
+  <line x1="56" y1="117" x2="102" y2="117" stroke="#a855f7" stroke-width="3"/>
+  <rect x="262" y="128" width="96" height="32" rx="6" fill="#0f172a" fill-opacity="0.7" stroke="#a855f7" stroke-width="2"/>
+  <line x1="274" y1="144" x2="342" y2="144" stroke="#38bdf8" stroke-width="3"/>
+  <!-- Shadow Hunter silhouette -->
+  <path d="M110 600 L145 345 L178 318 L222 318 L255 345 L290 600 Z" fill="#090d16" stroke="#38bdf8" stroke-width="2.5"/>
+  <path d="M150 345 L200 420 L250 345" fill="#1e1b4b"/>
+  <!-- Head & glowing eyes -->
+  <circle cx="200" cy="272" r="34" fill="#0b1120" stroke="#7c3aed" stroke-width="2"/>
+  <path d="M168 265 Q180 232 212 238 Q232 246 236 270 Q218 256 200 262 Q184 256 168 265 Z" fill="#030712"/>
+  <!-- Glowing neon cyan eyes -->
+  <polygon points="180,275 194,279 183,283" fill="#38bdf8"/>
+  <polygon points="220,275 206,279 217,283" fill="#38bdf8"/>
+  <!-- Twin shadow daggers -->
+  <path d="M90 480 L152 395 L162 405 L112 495 Z" fill="#38bdf8" opacity="0.9"/>
+  <path d="M310 480 L248 395 L238 405 L288 495 Z" fill="#a855f7" opacity="0.9"/>
+  <!-- Floating purple energy wisps -->
+  <circle cx="88" cy="310" r="5" fill="#38bdf8"/>
+  <circle cx="322" cy="290" r="6" fill="#a855f7"/>
+  <circle cx="130" cy="180" r="4" fill="#38bdf8"/>
+  <circle cx="275" cy="205" r="4" fill="#e879f9"/>
+</svg>

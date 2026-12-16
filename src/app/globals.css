@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+:root {
+  --bg-main: #0b0f19;
+  --bg-card: #131926;
+  --bg-card-hover: #192234;
+  --border-subtle: #1f293d;
+}
+
+html,
+body {
+  background-color: var(--bg-main);
+  color: #f1f5f9;
+  min-height: 100vh;
+}
+
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0b0f19;
+}
+::-webkit-scrollbar-thumb {
+  background: #243047;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #38bdf8;
+}

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1c0a09"/>
+      <stop offset="50%" stop-color="#7f1d1d"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <radialGradient id="fire" cx="50%" cy="40%" r="50%">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95"/>
+      <stop offset="40%" stop-color="#f97316" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#7f1d1d" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="600" fill="url(#bg)"/>
+  <circle cx="200" cy="240" r="195" fill="url(#fire)"/>
+  <!-- Crimson Dragon silhouette curve -->
+  <path d="M60 150 C130 70 290 80 340 180 C370 245 300 320 205 290 C120 265 65 320 55 390" fill="none" stroke="#fb923c" stroke-width="18" stroke-linecap="round" opacity="0.55"/>
+  <path d="M85 170 C150 110 270 115 310 190" fill="none" stroke="#fef08a" stroke-width="5" stroke-linecap="round" opacity="0.8"/>
+  <!-- Martial artist silhouette -->
+  <path d="M115 600 L152 360 L200 340 L248 360 L285 600 Z" fill="#180b0b" stroke="#f97316" stroke-width="3"/>
+  <path d="M158 370 L200 440 L242 370" fill="#dc2626"/>
+  <circle cx="200" cy="295" r="34" fill="#fed7aa"/>
+  <!-- Spiky warrior hair -->
+  <path d="M162 292 L155 262 L176 268 L186 242 L202 260 L220 240 L226 268 L248 260 L236 292 Z" fill="#111827"/>
+  <!-- Fiery eyes -->
+  <polygon points="182,295 196,299 185,303" fill="#f97316"/>
+  <polygon points="218,295 204,299 215,303" fill="#f97316"/>
+  <!-- Blazing spear -->
+  <line x1="70" y1="540" x2="330" y2="140" stroke="#facc15" stroke-width="6"/>
+  <polygon points="342,122 308,148 332,162" fill="#fef08a"/>
+  <!-- Embers -->
+  <circle cx="88" cy="240" r="6" fill="#fef08a"/>
+  <circle cx="322" cy="360" r="7" fill="#fb923c"/>
+  <circle cx="115" cy="430" r="5" fill="#facc15"/>
+  <circle cx="290" cy="260" r="4" fill="#fef08a"/>
+</svg>
