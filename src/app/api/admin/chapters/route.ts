@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import fs from "node:fs";
 import path from "node:path";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { uploadImageAsset } from "@/lib/storage";
+import { isSupabaseConfigured, getSupabase } from "@/lib/supabase";
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -24,14 +25,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = getDb();
-    const series = db
-      .prepare("SELECT id, slug FROM series WHERE id = ?")
-      .get(seriesId) as { id: number; slug: string } | undefined;
-    if (!series) {
-      return NextResponse.json({ error: "Manhua topilmadi" }, { status: 404 });
-    }
-
     const validFiles = files
       .filter((f) => f && typeof f.arrayBuffer === "function" && f.size > 0)
       .sort((a, b) =>
@@ -45,58 +38,129 @@ export async function POST(request: Request) {
       );
     }
 
-    const exists = db
-      .prepare(
-        "SELECT id FROM chapters WHERE series_id = ? AND chapter_number = ?"
-      )
-      .get(seriesId, chapterNumber);
-    if (exists) {
-      return NextResponse.json(
-        { error: `${chapterNumber}-bob allaqachon mavjud` },
-        { status: 409 }
-      );
+    let seriesSlug = "";
+    if (isSupabaseConfigured()) {
+      const sb = getSupabase();
+      const { data: sRow } = await sb
+        .from("series")
+        .select("id, slug")
+        .eq("id", seriesId)
+        .maybeSingle();
+      if (!sRow) {
+        return NextResponse.json({ error: "Manhua topilmadi" }, { status: 404 });
+      }
+      seriesSlug = String(sRow.slug);
+
+      const { data: exists } = await sb
+        .from("chapters")
+        .select("id")
+        .eq("series_id", seriesId)
+        .eq("chapter_number", chapterNumber)
+        .maybeSingle();
+      if (exists) {
+        return NextResponse.json(
+          { error: `${chapterNumber}-bob allaqachon mavjud` },
+          { status: 409 }
+        );
+      }
+    } else {
+      const db = getDb();
+      const sRow = db
+        .prepare("SELECT id, slug FROM series WHERE id = ?")
+        .get(seriesId) as { id: number; slug: string } | undefined;
+      if (!sRow) {
+        return NextResponse.json({ error: "Manhua topilmadi" }, { status: 404 });
+      }
+      seriesSlug = sRow.slug;
+
+      const exists = db
+        .prepare(
+          "SELECT id FROM chapters WHERE series_id = ? AND chapter_number = ?"
+        )
+        .get(seriesId, chapterNumber);
+      if (exists) {
+        return NextResponse.json(
+          { error: `${chapterNumber}-bob allaqachon mavjud` },
+          { status: 409 }
+        );
+      }
     }
 
-    const nowIso = new Date().toISOString();
-    const chRes = db
-      .prepare(
-        "INSERT INTO chapters (series_id, chapter_number, title, created_at) VALUES (?, ?, ?, ?)"
-      )
-      .run(seriesId, chapterNumber, title, nowIso);
-    const chapterId = Number(chRes.lastInsertRowid);
-
-    const relFolder = path.join(
-      "uploads",
-      "chapters",
-      series.slug,
-      `ch-${chapterNumber}-${Date.now()}`
-    );
-    const absFolder = path.join(process.cwd(), "public", relFolder);
-    fs.mkdirSync(absFolder, { recursive: true });
-
-    const insertPage = db.prepare(
-      "INSERT INTO chapter_pages (chapter_id, page_number, image_url) VALUES (?, ?, ?)"
-    );
+    // Upload all chapter pages (to Cloudflare R2 if configured, else local)
+    const folderPrefix = `chapters/${seriesSlug}/ch-${chapterNumber}-${Date.now()}`;
+    const uploadedUrls: { page_number: number; image_url: string }[] = [];
 
     for (let i = 0; i < validFiles.length; i++) {
       const f = validFiles[i];
       const ext = (path.extname(f.name) || ".jpg").replace(/[^a-zA-Z0-9.]/g, "");
       const fileName = `${String(i + 1).padStart(3, "0")}${ext}`;
       const buf = Buffer.from(await f.arrayBuffer());
-      fs.writeFileSync(path.join(absFolder, fileName), buf);
-      const urlPath = "/" + path.join(relFolder, fileName).replace(/\\/g, "/");
-      insertPage.run(chapterId, i + 1, urlPath);
+      const url = await uploadImageAsset(
+        `${folderPrefix}/${fileName}`,
+        buf,
+        f.type || undefined
+      );
+      uploadedUrls.push({ page_number: i + 1, image_url: url });
     }
 
-    db.prepare("UPDATE series SET updated_at = ? WHERE id = ?").run(
-      nowIso,
-      seriesId
-    );
+    const nowIso = new Date().toISOString();
+    let chapterId: number;
+
+    if (isSupabaseConfigured()) {
+      const sb = getSupabase();
+      const { data: chRow, error } = await sb
+        .from("chapters")
+        .insert({
+          series_id: seriesId,
+          chapter_number: chapterNumber,
+          title,
+          created_at: nowIso,
+        })
+        .select("id")
+        .single();
+      if (error || !chRow) {
+        return NextResponse.json(
+          { error: error?.message || "Bob saqlanmadi" },
+          { status: 500 }
+        );
+      }
+      chapterId = Number(chRow.id);
+      await sb.from("chapter_pages").insert(
+        uploadedUrls.map((p) => ({
+          chapter_id: chapterId,
+          page_number: p.page_number,
+          image_url: p.image_url,
+        }))
+      );
+      await sb
+        .from("series")
+        .update({ updated_at: nowIso })
+        .eq("id", seriesId);
+    } else {
+      const db = getDb();
+      const chRes = db
+        .prepare(
+          "INSERT INTO chapters (series_id, chapter_number, title, created_at) VALUES (?, ?, ?, ?)"
+        )
+        .run(seriesId, chapterNumber, title, nowIso);
+      chapterId = Number(chRes.lastInsertRowid);
+
+      const insertPage = db.prepare(
+        "INSERT INTO chapter_pages (chapter_id, page_number, image_url) VALUES (?, ?, ?)"
+      );
+      for (const p of uploadedUrls) {
+        insertPage.run(chapterId, p.page_number, p.image_url);
+      }
+      db.prepare("UPDATE series SET updated_at = ? WHERE id = ?").run(
+        nowIso,
+        seriesId
+      );
+    }
 
     return NextResponse.json({
       ok: true,
       chapterId,
-      pagesCount: validFiles.length,
+      pagesCount: uploadedUrls.length,
     });
   } catch (err) {
     console.error("Upload chapter error:", err);

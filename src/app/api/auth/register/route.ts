@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { getDb, hashPassword } from "@/lib/db";
 import { createSession, SESSION_COOKIE } from "@/lib/auth";
+import {
+  isSupabaseConfigured,
+  getSupabase,
+  ensureSupabaseSeeded,
+} from "@/lib/supabase";
 
 export async function POST(request: Request) {
   try {
@@ -28,25 +33,58 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = getDb();
-    const exists = db
-      .prepare("SELECT id FROM users WHERE LOWER(email) = ?")
-      .get(cleanEmail);
-    if (exists) {
-      return NextResponse.json(
-        { error: "Bu email allaqachon ro'yxatdan o'tgan" },
-        { status: 409 }
-      );
+    let userId: number;
+    if (isSupabaseConfigured()) {
+      await ensureSupabaseSeeded();
+      const sb = getSupabase();
+      const { data: exists } = await sb
+        .from("users")
+        .select("id")
+        .ilike("email", cleanEmail)
+        .maybeSingle();
+      if (exists) {
+        return NextResponse.json(
+          { error: "Bu email allaqachon ro'yxatdan o'tgan" },
+          { status: 409 }
+        );
+      }
+      const { data: created, error } = await sb
+        .from("users")
+        .insert({
+          name: cleanName,
+          email: cleanEmail,
+          password_hash: hashPassword(cleanPassword),
+          role: "user",
+        })
+        .select("id")
+        .single();
+      if (error || !created) {
+        return NextResponse.json(
+          { error: "Ro'yxatdan o'tishda xatolik" },
+          { status: 500 }
+        );
+      }
+      userId = Number(created.id);
+    } else {
+      const db = getDb();
+      const exists = db
+        .prepare("SELECT id FROM users WHERE LOWER(email) = ?")
+        .get(cleanEmail);
+      if (exists) {
+        return NextResponse.json(
+          { error: "Bu email allaqachon ro'yxatdan o'tgan" },
+          { status: 409 }
+        );
+      }
+      const resDb = db
+        .prepare(
+          "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'user')"
+        )
+        .run(cleanName, cleanEmail, hashPassword(cleanPassword));
+      userId = Number(resDb.lastInsertRowid);
     }
 
-    const resDb = db
-      .prepare(
-        "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'user')"
-      )
-      .run(cleanName, cleanEmail, hashPassword(cleanPassword));
-    const userId = Number(resDb.lastInsertRowid);
-    const { token, expiresAt } = createSession(userId);
-
+    const { token, expiresAt } = await createSession(userId);
     const res = NextResponse.json({
       user: {
         id: userId,

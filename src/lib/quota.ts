@@ -1,10 +1,10 @@
 import {
   getDb,
-  getSettings,
   getTashkentDateString,
   getSecondsUntilTashkentMidnight,
 } from "./db";
-import type { AuthUser } from "./auth";
+import { getSettingsAsync, type AuthUser } from "./auth";
+import { isSupabaseConfigured, getSupabase } from "./supabase";
 
 export interface QuotaStatus {
   is_pro: boolean;
@@ -16,8 +16,8 @@ export interface QuotaStatus {
   date_tashkent: string;
 }
 
-export function getDailyFreeLimit(): number {
-  const settings = getSettings();
+export async function getDailyFreeLimit(): Promise<number> {
+  const settings = await getSettingsAsync();
   const parsed = parseInt(settings.daily_free_limit || "7", 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 7;
 }
@@ -26,22 +26,34 @@ export function buildReaderKey(user: AuthUser | null, guestId: string): string {
   return user ? `user:${user.id}` : `guest:${guestId}`;
 }
 
-export function getQuotaStatus(
+export async function getQuotaStatus(
   user: AuthUser | null,
   guestId: string
-): QuotaStatus {
-  const db = getDb();
-  const dailyLimit = getDailyFreeLimit();
+): Promise<QuotaStatus> {
+  const dailyLimit = await getDailyFreeLimit();
   const today = getTashkentDateString();
   const readerKey = buildReaderKey(user, guestId);
 
-  const rows = db
-    .prepare(
-      "SELECT chapter_id FROM daily_reads WHERE reader_key = ? AND read_date = ?"
-    )
-    .all(readerKey, today) as { chapter_id: number }[];
+  let readIds: number[] = [];
 
-  const readIds = rows.map((r) => r.chapter_id);
+  if (isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data } = await sb
+      .from("daily_reads")
+      .select("chapter_id")
+      .eq("reader_key", readerKey)
+      .eq("read_date", today);
+    readIds = (data || []).map((r) => Number(r.chapter_id));
+  } else {
+    const db = getDb();
+    const rows = db
+      .prepare(
+        "SELECT chapter_id FROM daily_reads WHERE reader_key = ? AND read_date = ?"
+      )
+      .all(readerKey, today) as { chapter_id: number }[];
+    readIds = rows.map((r) => Number(r.chapter_id));
+  }
+
   const used = readIds.length;
   const isPro = Boolean(user?.is_pro);
 
@@ -56,19 +68,17 @@ export function getQuotaStatus(
   };
 }
 
-export function checkAndRecordChapterRead(
+export async function checkAndRecordChapterRead(
   user: AuthUser | null,
   guestId: string,
   chapterId: number
-): { allowed: boolean; quota: QuotaStatus; newlyConsumed: boolean } {
-  const db = getDb();
-  const status = getQuotaStatus(user, guestId);
+): Promise<{ allowed: boolean; quota: QuotaStatus; newlyConsumed: boolean }> {
+  const status = await getQuotaStatus(user, guestId);
 
   if (status.is_pro) {
     return { allowed: true, quota: status, newlyConsumed: false };
   }
 
-  // Already read this exact chapter today -> free re-read, does not consume quota again
   if (status.read_chapter_ids_today.includes(chapterId)) {
     return { allowed: true, quota: status, newlyConsumed: false };
   }
@@ -78,10 +88,23 @@ export function checkAndRecordChapterRead(
   }
 
   const readerKey = buildReaderKey(user, guestId);
-  db.prepare(
-    "INSERT OR IGNORE INTO daily_reads (reader_key, chapter_id, read_date) VALUES (?, ?, ?)"
-  ).run(readerKey, chapterId, status.date_tashkent);
+  if (isSupabaseConfigured()) {
+    const sb = getSupabase();
+    await sb.from("daily_reads").upsert(
+      {
+        reader_key: readerKey,
+        chapter_id: chapterId,
+        read_date: status.date_tashkent,
+      },
+      { onConflict: "reader_key,chapter_id,read_date", ignoreDuplicates: true }
+    );
+  } else {
+    const db = getDb();
+    db.prepare(
+      "INSERT OR IGNORE INTO daily_reads (reader_key, chapter_id, read_date) VALUES (?, ?, ?)"
+    ).run(readerKey, chapterId, status.date_tashkent);
+  }
 
-  const updated = getQuotaStatus(user, guestId);
+  const updated = await getQuotaStatus(user, guestId);
   return { allowed: true, quota: updated, newlyConsumed: true };
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb, getTashkentDateString } from "@/lib/db";
 import { getCurrentUser, isProActive } from "@/lib/auth";
+import { isSupabaseConfigured, getSupabase } from "@/lib/supabase";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -8,9 +9,84 @@ export async function GET() {
     return NextResponse.json({ error: "Faqat admin uchun" }, { status: 403 });
   }
 
-  const db = getDb();
   const today = getTashkentDateString();
 
+  if (isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const [
+      { data: userRows },
+      { data: todayReads },
+      { data: proReqs },
+      { count: totalSeries },
+      { count: totalChapters },
+    ] = await Promise.all([
+      sb
+        .from("users")
+        .select("id, name, email, role, pro_until, created_at")
+        .order("created_at", { ascending: false }),
+      sb
+        .from("daily_reads")
+        .select("reader_key")
+        .eq("read_date", today),
+      sb
+        .from("pro_requests")
+        .select("id, user_id, contact, note, status, created_at")
+        .order("created_at", { ascending: false })
+        .limit(50),
+      sb.from("series").select("*", { count: "exact", head: true }),
+      sb.from("chapters").select("*", { count: "exact", head: true }),
+    ]);
+
+    const readsByKey = new Map<string, number>();
+    for (const r of todayReads || []) {
+      const k = String(r.reader_key);
+      readsByKey.set(k, (readsByKey.get(k) || 0) + 1);
+    }
+
+    const userMap = new Map<number, { name: string; email: string }>();
+    const users = (userRows || []).map((u) => {
+      const id = Number(u.id);
+      userMap.set(id, { name: String(u.name), email: String(u.email) });
+      return {
+        id,
+        name: String(u.name),
+        email: String(u.email),
+        role: String(u.role),
+        pro_until: u.pro_until ?? null,
+        created_at: String(u.created_at),
+        reads_today: readsByKey.get(`user:${id}`) || 0,
+        is_pro: u.role === "admin" || isProActive(u.pro_until),
+      };
+    });
+
+    const proRequests = (proReqs || []).map((pr) => {
+      const u = userMap.get(Number(pr.user_id));
+      return {
+        id: Number(pr.id),
+        user_id: Number(pr.user_id),
+        contact: String(pr.contact),
+        note: String(pr.note || ""),
+        status: String(pr.status),
+        created_at: String(pr.created_at),
+        user_name: u?.name || "Foydalanuvchi",
+        user_email: u?.email || "",
+      };
+    });
+
+    return NextResponse.json({
+      users,
+      proRequests,
+      stats: {
+        totalSeries: totalSeries ?? 0,
+        totalChapters: totalChapters ?? 0,
+        totalUsers: users.length,
+        activeProUsers: users.filter((u) => u.is_pro).length,
+        readsToday: (todayReads || []).length,
+      },
+    });
+  }
+
+  const db = getDb();
   const users = db
     .prepare(
       `SELECT u.id, u.name, u.email, u.role, u.pro_until, u.created_at,
@@ -73,8 +149,44 @@ export async function PATCH(request: Request) {
   }
 
   const { userId, action, days, requestId } = await request.json();
-  const db = getDb();
 
+  if (isSupabaseConfigured()) {
+    const sb = getSupabase();
+    if (action === "grant_pro") {
+      const durationDays = Number(days) || 30;
+      const until = new Date(
+        Date.now() + durationDays * 24 * 3600 * 1000
+      ).toISOString();
+      await sb
+        .from("users")
+        .update({ pro_until: until })
+        .eq("id", Number(userId));
+      if (requestId) {
+        await sb
+          .from("pro_requests")
+          .update({ status: "approved" })
+          .eq("id", Number(requestId));
+      }
+      return NextResponse.json({ ok: true, pro_until: until });
+    }
+    if (action === "revoke_pro") {
+      await sb
+        .from("users")
+        .update({ pro_until: null })
+        .eq("id", Number(userId));
+      return NextResponse.json({ ok: true });
+    }
+    if (action === "reject_request" && requestId) {
+      await sb
+        .from("pro_requests")
+        .update({ status: "rejected" })
+        .eq("id", Number(requestId));
+      return NextResponse.json({ ok: true });
+    }
+    return NextResponse.json({ error: "Noto'g'ri amal" }, { status: 400 });
+  }
+
+  const db = getDb();
   if (action === "grant_pro") {
     const durationDays = Number(days) || 30;
     const until = new Date(

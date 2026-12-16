@@ -23,14 +23,16 @@ export default async function CatalogPage({
   const status = params.status || "all";
   const sort = (params.sort as "updated" | "popular" | "rating" | "new") || "updated";
 
-  const genres = getAllGenres();
-  const items = querySeries({
-    search: q,
-    genreSlug: genre || undefined,
-    type,
-    status,
-    sort,
-  });
+  const [genres, items] = await Promise.all([
+    getAllGenres(),
+    querySeries({
+      search: q,
+      genreSlug: genre || undefined,
+      type,
+      status,
+      sort,
+    }),
+  ]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-6">

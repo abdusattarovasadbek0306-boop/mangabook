@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { getDb, verifyPassword } from "@/lib/db";
 import { createSession, SESSION_COOKIE, isProActive } from "@/lib/auth";
+import {
+  isSupabaseConfigured,
+  getSupabase,
+  ensureSupabaseSeeded,
+} from "@/lib/supabase";
 
 export async function POST(request: Request) {
   try {
@@ -12,12 +17,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = getDb();
-    const user = db
-      .prepare(
-        "SELECT id, name, email, password_hash, role, pro_until FROM users WHERE LOWER(email) = LOWER(?)"
-      )
-      .get(String(email).trim()) as
+    const cleanEmail = String(email).trim().toLowerCase();
+    let user:
       | {
           id: number;
           name: string;
@@ -28,6 +29,33 @@ export async function POST(request: Request) {
         }
       | undefined;
 
+    if (isSupabaseConfigured()) {
+      await ensureSupabaseSeeded();
+      const sb = getSupabase();
+      const { data } = await sb
+        .from("users")
+        .select("id, name, email, password_hash, role, pro_until")
+        .ilike("email", cleanEmail)
+        .maybeSingle();
+      if (data) {
+        user = {
+          id: Number(data.id),
+          name: String(data.name),
+          email: String(data.email),
+          password_hash: String(data.password_hash),
+          role: data.role as "user" | "admin",
+          pro_until: data.pro_until ?? null,
+        };
+      }
+    } else {
+      const db = getDb();
+      user = db
+        .prepare(
+          "SELECT id, name, email, password_hash, role, pro_until FROM users WHERE LOWER(email) = LOWER(?)"
+        )
+        .get(cleanEmail) as typeof user;
+    }
+
     if (!user || !verifyPassword(String(password), user.password_hash)) {
       return NextResponse.json(
         { error: "Email yoki parol noto'g'ri" },
@@ -35,7 +63,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { token, expiresAt } = createSession(user.id);
+    const { token, expiresAt } = await createSession(user.id);
     const res = NextResponse.json({
       user: {
         id: user.id,

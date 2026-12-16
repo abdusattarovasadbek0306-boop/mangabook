@@ -1,6 +1,11 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
-import { getDb } from "./db";
+import { getDb, getSettings as getSqliteSettings } from "./db";
+import {
+  isSupabaseConfigured,
+  getSupabase,
+  ensureSupabaseSeeded,
+} from "./supabase";
 
 export const SESSION_COOKIE = "mb_session";
 export const GUEST_COOKIE = "mb_guest";
@@ -19,10 +24,54 @@ export function isProActive(proUntil: string | null | undefined): boolean {
   return new Date(proUntil).getTime() > Date.now();
 }
 
+export async function getSettingsAsync(): Promise<Record<string, string>> {
+  if (isSupabaseConfigured()) {
+    await ensureSupabaseSeeded();
+    const sb = getSupabase();
+    const { data } = await sb.from("settings").select("key, value");
+    const map: Record<string, string> = {};
+    for (const r of data || []) map[r.key] = r.value;
+    return map;
+  }
+  return getSqliteSettings();
+}
+
 export async function getCurrentUser(): Promise<AuthUser | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (!token) return null;
+
+  if (isSupabaseConfigured()) {
+    await ensureSupabaseSeeded();
+    const sb = getSupabase();
+    const { data: session } = await sb
+      .from("sessions")
+      .select("token, user_id, expires_at")
+      .eq("token", token)
+      .maybeSingle();
+
+    if (!session) return null;
+    if (new Date(session.expires_at).getTime() <= Date.now()) {
+      await sb.from("sessions").delete().eq("token", token);
+      return null;
+    }
+
+    const { data: u } = await sb
+      .from("users")
+      .select("id, name, email, role, pro_until")
+      .eq("id", session.user_id)
+      .maybeSingle();
+
+    if (!u) return null;
+    return {
+      id: Number(u.id),
+      name: String(u.name),
+      email: String(u.email),
+      role: u.role as "user" | "admin",
+      pro_until: u.pro_until ?? null,
+      is_pro: u.role === "admin" || isProActive(u.pro_until),
+    };
+  }
 
   const db = getDb();
   const row = db
@@ -59,17 +108,35 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
   };
 }
 
-export function createSession(userId: number): { token: string; expiresAt: Date } {
-  const db = getDb();
+export async function createSession(
+  userId: number
+): Promise<{ token: string; expiresAt: Date }> {
   const token = crypto.randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + 30 * 24 * 3600 * 1000);
+
+  if (isSupabaseConfigured()) {
+    const sb = getSupabase();
+    await sb.from("sessions").insert({
+      token,
+      user_id: userId,
+      expires_at: expiresAt.toISOString(),
+    });
+    return { token, expiresAt };
+  }
+
+  const db = getDb();
   db.prepare(
     "INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)"
   ).run(token, userId, expiresAt.toISOString());
   return { token, expiresAt };
 }
 
-export function deleteSession(token: string) {
+export async function deleteSession(token: string) {
+  if (isSupabaseConfigured()) {
+    const sb = getSupabase();
+    await sb.from("sessions").delete().eq("token", token);
+    return;
+  }
   const db = getDb();
   db.prepare("DELETE FROM sessions WHERE token = ?").run(token);
 }

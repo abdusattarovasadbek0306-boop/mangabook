@@ -11,11 +11,11 @@ export default async function MangaDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const data = getSeriesBySlug(slug);
+  const data = await getSeriesBySlug(slug);
   if (!data) notFound();
 
   const user = await getCurrentUser();
-  const bookmarked = user ? isBookmarked(user.id, data.series.id) : false;
+  const bookmarked = user ? await isBookmarked(user.id, data.series.id) : false;
 
   return (
     <MangaDetailClient

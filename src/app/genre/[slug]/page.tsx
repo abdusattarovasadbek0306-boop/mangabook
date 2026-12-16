@@ -12,11 +12,13 @@ export default async function GenrePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const genre = getGenreBySlug(slug);
+  const genre = await getGenreBySlug(slug);
   if (!genre) notFound();
 
-  const allGenres = getAllGenres();
-  const items = querySeries({ genreSlug: genre.slug, sort: "popular" });
+  const [allGenres, items] = await Promise.all([
+    getAllGenres(),
+    querySeries({ genreSlug: genre.slug, sort: "popular" }),
+  ]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-6">

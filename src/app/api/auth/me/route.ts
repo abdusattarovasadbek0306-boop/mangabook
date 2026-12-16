@@ -2,16 +2,18 @@ import { NextResponse } from "next/server";
 import {
   getCurrentUser,
   getOrCreateGuestKey,
+  getSettingsAsync,
   GUEST_COOKIE,
 } from "@/lib/auth";
 import { getQuotaStatus } from "@/lib/quota";
-import { getSettings } from "@/lib/db";
 
 export async function GET() {
   const user = await getCurrentUser();
   const { guestId, isNew } = await getOrCreateGuestKey();
-  const quota = getQuotaStatus(user, guestId);
-  const settings = getSettings();
+  const [quota, settings] = await Promise.all([
+    getQuotaStatus(user, guestId),
+    getSettingsAsync(),
+  ]);
 
   const res = NextResponse.json({
     user,

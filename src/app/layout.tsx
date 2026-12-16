@@ -20,12 +20,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const genres = getAllGenres();
+  const genres = await getAllGenres();
 
   return (
     <html lang="uz" className="dark">

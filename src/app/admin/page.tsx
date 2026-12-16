@@ -3,7 +3,7 @@ import { AdminClient } from "@/components/AdminClient";
 
 export const dynamic = "force-dynamic";
 
-export default function AdminPage() {
-  const genres = getAllGenres();
+export default async function AdminPage() {
+  const genres = await getAllGenres();
   return <AdminClient genres={genres} />;
 }

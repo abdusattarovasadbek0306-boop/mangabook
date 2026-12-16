@@ -10,17 +10,19 @@ import {
   Infinity as InfinityIcon,
 } from "lucide-react";
 import { getAllGenres, querySeries } from "@/lib/queries";
-import { getSettings } from "@/lib/db";
+import { getSettingsAsync } from "@/lib/auth";
 import { MangaCard } from "@/components/MangaCard";
 
 export const dynamic = "force-dynamic";
 
-export default function HomePage() {
-  const genres = getAllGenres();
-  const featured = querySeries({ featuredOnly: true, sort: "popular", limit: 3 });
-  const latest = querySeries({ sort: "updated", limit: 12 });
-  const popular = querySeries({ sort: "popular", limit: 6 });
-  const settings = getSettings();
+export default async function HomePage() {
+  const [genres, featured, latest, popular, settings] = await Promise.all([
+    getAllGenres(),
+    querySeries({ featuredOnly: true, sort: "popular", limit: 3 }),
+    querySeries({ sort: "updated", limit: 12 }),
+    querySeries({ sort: "popular", limit: 6 }),
+    getSettingsAsync(),
+  ]);
   const hero = featured[0] || latest[0];
   const proPrice = settings.pro_price || "20 000";
   const dailyLimit = settings.daily_free_limit || "7";

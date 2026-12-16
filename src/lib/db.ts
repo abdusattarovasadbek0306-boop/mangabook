@@ -1,14 +1,17 @@
-import { DatabaseSync } from "node:sqlite";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { createRequire } from "node:module";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type SqliteDb = any;
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DB_PATH = path.join(DATA_DIR, "mangabook.db");
 
 declare global {
   // eslint-disable-next-line no-var
-  var __mangabookDb: DatabaseSync | undefined;
+  var __mangabookDb: SqliteDb | undefined;
 }
 
 export function hashPassword(password: string): string {
@@ -46,11 +49,13 @@ export function getSecondsUntilTashkentMidnight(now = new Date()): number {
   return Math.max(1, 86400 - secsPassed);
 }
 
-export function getDb(): DatabaseSync {
+export function getDb(): SqliteDb {
   if (!global.__mangabookDb) {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
+    const req = createRequire(import.meta.url);
+    const { DatabaseSync } = req("node:sqlite");
     const db = new DatabaseSync(DB_PATH);
     db.exec("PRAGMA journal_mode = WAL;");
     db.exec("PRAGMA foreign_keys = ON;");
@@ -61,7 +66,7 @@ export function getDb(): DatabaseSync {
   return global.__mangabookDb;
 }
 
-function initSchema(db: DatabaseSync) {
+function initSchema(db: SqliteDb) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -167,7 +172,7 @@ function initSchema(db: DatabaseSync) {
   `);
 }
 
-function seedIfEmpty(db: DatabaseSync) {
+function seedIfEmpty(db: SqliteDb) {
   const settingsDefaults: [string, string][] = [
     ["site_name", "MANGABOOK"],
     ["pro_price", "20 000"],
