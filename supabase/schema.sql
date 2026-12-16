@@ -132,3 +132,11 @@ CREATE INDEX IF NOT EXISTS idx_daily_reads_key_date ON daily_reads(reader_key, r
 CREATE INDEX IF NOT EXISTS idx_chapters_series ON chapters(series_id, chapter_number);
 CREATE INDEX IF NOT EXISTS idx_chapter_pages_chapter ON chapter_pages(chapter_id, page_number);
 CREATE INDEX IF NOT EXISTS idx_comments_series ON comments(series_id, created_at DESC);
+
+-- Required: allow the server (service_role) to access tables via the Data API
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
+GRANT ALL ON ALL ROUTINES IN SCHEMA public TO service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO service_role;
