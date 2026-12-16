@@ -11,10 +11,44 @@ const font = Plus_Jakarta_Sans({
   weight: ["400", "500", "600", "700", "800"],
 });
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL || "https://mangabook-eight.vercel.app";
+
 export const metadata: Metadata = {
-  title: "MANGABOOK — O'zbek tilidagi Manhua, Manhwa va Manga platformasi",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "MANGABOOK — O'zbek tilidagi Manhua, Manhwa va Manga platformasi",
+    template: "%s | MANGABOOK",
+  },
   description:
-    "MANGABOOK — sevimli manhua, manhwa va mangalarni o'zbek tilida bepul (kuniga 7 bob) yoki PRO obuna bilan cheksiz o'qing!",
+    "MANGABOOK — sevimli manhua, manhwa va mangalarni o'zbek tilida onlayn o'qing! Kuniga 7 ta bepul bob yoki PRO obuna bilan cheksiz mutolaa.",
+  keywords: [
+    "mangabook",
+    "manhua uzbek",
+    "manhwa uzbek tilida",
+    "manga uzbekcha o'qish",
+    "webtoon uz",
+    "manhua o'zbek tilida",
+    "mangabox",
+  ],
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+    },
+  },
+  openGraph: {
+    type: "website",
+    locale: "uz_UZ",
+    url: SITE_URL,
+    siteName: "MANGABOOK",
+    title: "MANGABOOK — O'zbek tilidagi Manhua, Manhwa va Manga platformasi",
+    description:
+      "Sevimli manhua va manhwalarni o'zbek tilida onlayn o'qing. Bepul kuniga 7 bob, PRO obuna bilan cheksiz!",
+    images: [{ url: "/logo.jpg", width: 800, height: 800, alt: "MANGABOOK" }],
+  },
   icons: {
     icon: "/logo.jpg",
   },
