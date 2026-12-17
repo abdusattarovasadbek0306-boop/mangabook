@@ -86,6 +86,7 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
   const [cTitle, setCTitle] = useState("");
   const [cFiles, setCFiles] = useState<FileList | null>(null);
   const [busyChapter, setBusyChapter] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState("");
 
   // Settings Form
   const [setProPrice, setSetProPrice] = useState("20 000");
@@ -256,29 +257,64 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
       return;
     }
     setBusyChapter(true);
+    setUploadProgress("");
     try {
-      const fd = new FormData();
-      fd.append("series_id", cSeriesId);
-      fd.append("chapter_number", cNum);
-      fd.append("title", cTitle);
-      Array.from(cFiles).forEach((f) => fd.append("pages", f));
+      const sorted = Array.from(cFiles).sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { numeric: true })
+      );
 
-      const res = await fetch("/api/admin/chapters", {
-        method: "POST",
-        body: fd,
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast("err", data.error || "Bob yuklanmadi");
-        return;
+      // Split into <= 2.5 MB batches so Vercel's 4.5 MB payload limit is never exceeded
+      const MAX_BATCH_BYTES = 2.5 * 1024 * 1024;
+      const batches: File[][] = [];
+      let current: File[] = [];
+      let currentSize = 0;
+      for (const f of sorted) {
+        if (current.length > 0 && currentSize + f.size > MAX_BATCH_BYTES) {
+          batches.push(current);
+          current = [];
+          currentSize = 0;
+        }
+        current.push(f);
+        currentSize += f.size;
       }
+      if (current.length > 0) batches.push(current);
+
+      let chapterId: number | null = null;
+      let uploaded = 0;
+
+      for (const batch of batches) {
+        setUploadProgress(
+          `Yuklanmoqda: ${uploaded} / ${sorted.length} sahifa...`
+        );
+        const fd = new FormData();
+        fd.append("series_id", cSeriesId);
+        fd.append("chapter_number", cNum);
+        fd.append("title", cTitle);
+        fd.append("start_page", String(uploaded + 1));
+        if (chapterId !== null) fd.append("chapter_id", String(chapterId));
+        batch.forEach((f) => fd.append("pages", f));
+
+        const res = await fetch("/api/admin/chapters", {
+          method: "POST",
+          body: fd,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showToast("err", data.error || "Bob yuklanmadi");
+          return;
+        }
+        chapterId = data.chapterId ?? chapterId;
+        uploaded += batch.length;
+      }
+
       showToast(
         "ok",
-        `${cNum}-bob muvaffaqiyatli yuklandi (${data.pagesCount} ta sahifa)!`
+        `${cNum}-bob muvaffaqiyatli yuklandi (${sorted.length} ta sahifa)!`
       );
       setCNum("");
       setCTitle("");
       setCFiles(null);
+      setUploadProgress("");
       await loadAll();
     } finally {
       setBusyChapter(false);
@@ -761,7 +797,9 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 px-6 py-3 text-sm font-extrabold text-slate-950 hover:brightness-110 transition disabled:opacity-60"
           >
             <Upload className="w-4 h-4" />
-            {busyChapter ? "Yuklanmoqda..." : "Bobni joylash"}
+            {busyChapter
+              ? uploadProgress || "Yuklanmoqda..."
+              : "Bobni joylash"}
           </button>
         </form>
       )}
