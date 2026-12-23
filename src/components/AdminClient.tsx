@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   ShieldCheck,
@@ -17,9 +17,17 @@ import {
   Save,
   ExternalLink,
   Star,
+  FileText,
+  AlertCircle,
 } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 import type { GenreItem, SeriesCardItem } from "@/lib/types";
+import {
+  convertPdfToImages,
+  compressOversizedImage,
+  isImageFile,
+  isPdfFile,
+} from "@/lib/pdf-client";
 
 interface AdminUserRow {
   id: number;
@@ -87,6 +95,9 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
   const [cFiles, setCFiles] = useState<FileList | null>(null);
   const [busyChapter, setBusyChapter] = useState(false);
   const [uploadProgress, setUploadProgress] = useState("");
+  const [chapterError, setChapterError] = useState("");
+  const [chapterSuccess, setChapterSuccess] = useState("");
+  const chapterFileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Settings Form
   const [setProPrice, setSetProPrice] = useState("20 000");
@@ -160,8 +171,8 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
           Admin ruxsati talab qilinadi
         </h1>
         <p className="text-sm text-slate-400">
-          Admin panelga kirish uchun admin hisobingiz (`admin@mangabook.uz` /
-          `admin123`) bilan kiring.
+          Admin panelga kirish uchun administrator hisobingiz bilan tizimga
+          kiring.
         </p>
         <Link
           href="/auth"
@@ -252,23 +263,65 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
 
   const handleUploadChapter = async (e: React.FormEvent) => {
     e.preventDefault();
+    setChapterError("");
+    setChapterSuccess("");
+
     if (!cFiles || cFiles.length === 0) {
-      showToast("err", "Kamida 1 ta rasm fayl tanlang");
+      const msg = "Kamida 1 ta PDF yoki rasm fayl tanlang";
+      setChapterError(msg);
+      showToast("err", msg);
       return;
     }
+
+    const rawFiles = Array.from(cFiles).sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { numeric: true })
+    );
+
+    const unsupported = rawFiles.find((f) => !isPdfFile(f) && !isImageFile(f));
+    if (unsupported) {
+      const msg = `"${unsupported.name}" qo'llab-quvvatlanmaydigan format. Faqat PDF yoki rasm (.jpg, .png, .webp) fayllarni yuklang.`;
+      setChapterError(msg);
+      showToast("err", msg);
+      return;
+    }
+
     setBusyChapter(true);
-    setUploadProgress("");
+    setUploadProgress("Fayllar tayyorlanmoqda...");
     try {
-      const sorted = Array.from(cFiles).sort((a, b) =>
-        a.name.localeCompare(b.name, undefined, { numeric: true })
-      );
+      const preparedPages: File[] = [];
+
+      for (const f of rawFiles) {
+        if (isPdfFile(f)) {
+          setUploadProgress(`PDF ochilmoqda: ${f.name}...`);
+          const pdfPages = await convertPdfToImages(
+            f,
+            (cur, total) => {
+              setUploadProgress(
+                `PDF rasmlarga ajratilmoqda: ${cur} / ${total} sahifa...`
+              );
+            },
+            preparedPages.length + 1
+          );
+          preparedPages.push(...pdfPages);
+        } else {
+          if (f.size > 2.4 * 1024 * 1024) {
+            setUploadProgress(`Katta rasm siqilmoqda: ${f.name}...`);
+          }
+          const ready = await compressOversizedImage(f);
+          preparedPages.push(ready);
+        }
+      }
+
+      if (preparedPages.length === 0) {
+        throw new Error("Yuklash uchun sahifa topilmadi");
+      }
 
       // Split into <= 2.5 MB batches so Vercel's 4.5 MB payload limit is never exceeded
       const MAX_BATCH_BYTES = 2.5 * 1024 * 1024;
       const batches: File[][] = [];
       let current: File[] = [];
       let currentSize = 0;
-      for (const f of sorted) {
+      for (const f of preparedPages) {
         if (current.length > 0 && currentSize + f.size > MAX_BATCH_BYTES) {
           batches.push(current);
           current = [];
@@ -284,7 +337,7 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
 
       for (const batch of batches) {
         setUploadProgress(
-          `Yuklanmoqda: ${uploaded} / ${sorted.length} sahifa...`
+          `Serverga yuklanmoqda: ${uploaded} / ${preparedPages.length} sahifa...`
         );
         const fd = new FormData();
         fd.append("series_id", cSeriesId);
@@ -300,22 +353,37 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          showToast("err", data.error || "Bob yuklanmadi");
+          const errMsg =
+            res.status === 413
+              ? "Fayl hajmi server limitidan (4.5 MB) oshib ketdi. Kichikroq fayl yuklang."
+              : data.error || `Bob yuklanmadi (HTTP ${res.status})`;
+          setChapterError(errMsg);
+          showToast("err", errMsg);
           return;
         }
         chapterId = data.chapterId ?? chapterId;
         uploaded += batch.length;
       }
 
-      showToast(
-        "ok",
-        `${cNum}-bob muvaffaqiyatli yuklandi (${sorted.length} ta sahifa)!`
-      );
+      const okMsg = `${cNum}-bob muvaffaqiyatli yuklandi (${preparedPages.length} ta sahifa)!`;
+      setChapterSuccess(okMsg);
+      showToast("ok", okMsg);
       setCNum("");
       setCTitle("");
       setCFiles(null);
       setUploadProgress("");
+      if (chapterFileInputRef.current) {
+        chapterFileInputRef.current.value = "";
+      }
       await loadAll();
+    } catch (err) {
+      console.error("Chapter upload error:", err);
+      const errMsg =
+        err instanceof Error && err.message
+          ? `Yuklashda xatolik: ${err.message}`
+          : "Yuklashda kutilmagan xatolik yuz berdi. Internet ulanishini tekshirib qayta urinib ko'ring.";
+      setChapterError(errMsg);
+      showToast("err", errMsg);
     } finally {
       setBusyChapter(false);
     }
@@ -718,8 +786,10 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
               Yangi bob yuklash
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              Bob rasmlarini (01.jpg, 02.jpg, 03.jpg...) bir vaqtda tanlab
-              yuklang — tizim ularni avtomatik raqam tartibida joylaydi.
+              Butun bobni bitta <strong>PDF</strong> fayl sifatida yoki alohida
+              rasmlar (01.jpg, 02.jpg, 03.webp...) ko&apos;rinishida yuklang —
+              tizim PDF sahifalarini avtomatik rasmlarga ajratib, tartib bilan
+              joylaydi.
             </p>
           </div>
 
@@ -753,7 +823,7 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
                   required
                   value={cNum}
                   onChange={(e) => setCNum(e.target.value)}
-                  placeholder="Masalan: 11"
+                  placeholder="Masalan: 1"
                   className="w-full rounded-xl border border-slate-800 bg-[#0b0f19] px-3.5 py-2.5 text-sm text-white"
                 />
               </div>
@@ -773,23 +843,59 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">
-                Bob sahifalari rasmlari (bir nechta fayl tanlang) *
+                Bob fayllari (PDF yoki bir nechta rasm tanlang) *
               </label>
               <input
+                ref={chapterFileInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/*,.pdf,application/pdf"
                 multiple
                 required
-                onChange={(e) => setCFiles(e.target.files)}
+                onChange={(e) => {
+                  setCFiles(e.target.files);
+                  setChapterError("");
+                  setChapterSuccess("");
+                }}
                 className="w-full rounded-xl border border-dashed border-slate-700 bg-[#0b0f19] p-4 text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-amber-400 file:px-3 file:py-1.5 file:text-xs file:font-extrabold file:text-slate-950"
               />
-              {cFiles && cFiles.length > 0 && (
-                <p className="mt-2 text-xs font-semibold text-emerald-400">
-                  {cFiles.length} ta rasm tanlandi
-                </p>
-              )}
+              {cFiles && cFiles.length > 0 && (() => {
+                const list = Array.from(cFiles);
+                const pdfCount = list.filter(isPdfFile).length;
+                const imgCount = list.filter((f) => !isPdfFile(f) && isImageFile(f)).length;
+                const totalMb = (
+                  list.reduce((sum, f) => sum + f.size, 0) /
+                  (1024 * 1024)
+                ).toFixed(1);
+                return (
+                  <p className="mt-2 text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {pdfCount > 0 && imgCount > 0
+                        ? `${pdfCount} ta PDF va ${imgCount} ta rasm tanlandi`
+                        : pdfCount > 0
+                        ? `${pdfCount} ta PDF fayl tanlandi (avtomatik sahifalarga ajratiladi)`
+                        : `${imgCount} ta rasm tanlandi`}{" "}
+                      • {totalMb} MB
+                    </span>
+                  </p>
+                );
+              })()}
             </div>
           </div>
+
+          {chapterError && (
+            <div className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-3 text-xs font-semibold text-rose-200 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+              <span>{chapterError}</span>
+            </div>
+          )}
+
+          {chapterSuccess && (
+            <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-xs font-semibold text-emerald-200 flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <span>{chapterSuccess}</span>
+            </div>
+          )}
 
           <button
             type="submit"

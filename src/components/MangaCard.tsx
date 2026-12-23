@@ -38,13 +38,13 @@ export function MangaCard({ item }: { item: SeriesCardItem }) {
         </div>
 
         {/* Bottom overlay gradient */}
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0b0f19] via-[#0b0f19]/75 to-transparent p-3 pt-10">
-          <div className="flex items-center justify-between text-[11px] font-semibold">
-            <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/20 border border-amber-400/30 px-2 py-0.5 text-amber-300">
-              <Layers className="w-3 h-3" />
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0b0f19] via-[#0b0f19]/75 to-transparent p-2.5 pt-10">
+          <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] font-semibold">
+            <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/20 border border-amber-400/30 px-1.5 sm:px-2 py-0.5 text-amber-300 whitespace-nowrap shrink-0">
+              <Layers className="w-3 h-3 shrink-0" />
               {item.latest_chapter ? `${item.latest_chapter}-bob` : "Tez kunda"}
             </span>
-            <span className="text-slate-300/90">
+            <span className="text-slate-300/90 whitespace-nowrap truncate">
               {formatUzbekRelativeTime(item.latest_chapter_at || item.updated_at)}
             </span>
           </div>

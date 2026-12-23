@@ -94,23 +94,25 @@ export async function POST(request: Request) {
       }
     }
 
-    // Upload this batch of chapter pages (to Cloudflare R2 if configured, else local)
+    // Upload this batch of chapter pages in parallel (to Cloudflare R2 if configured, else local)
     const folderPrefix = `chapters/${seriesSlug}/ch-${chapterNumber}-${Date.now()}`;
-    const uploadedUrls: { page_number: number; image_url: string }[] = [];
-
-    for (let i = 0; i < validFiles.length; i++) {
-      const f = validFiles[i];
-      const ext = (path.extname(f.name) || ".webp").replace(/[^a-zA-Z0-9.]/g, "");
-      const pageNum = startPage + i;
-      const fileName = `${String(pageNum).padStart(3, "0")}${ext}`;
-      const buf = Buffer.from(await f.arrayBuffer());
-      const url = await uploadImageAsset(
-        `${folderPrefix}/${fileName}`,
-        buf,
-        f.type || undefined
-      );
-      uploadedUrls.push({ page_number: pageNum, image_url: url });
-    }
+    const uploadedUrls = await Promise.all(
+      validFiles.map(async (f, i) => {
+        const ext = (path.extname(f.name) || ".webp").replace(
+          /[^a-zA-Z0-9.]/g,
+          ""
+        );
+        const pageNum = startPage + i;
+        const fileName = `${String(pageNum).padStart(3, "0")}${ext}`;
+        const buf = Buffer.from(await f.arrayBuffer());
+        const url = await uploadImageAsset(
+          `${folderPrefix}/${fileName}`,
+          buf,
+          f.type || undefined
+        );
+        return { page_number: pageNum, image_url: url };
+      })
+    );
 
     const nowIso = new Date().toISOString();
     let chapterId: number;

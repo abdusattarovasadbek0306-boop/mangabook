@@ -207,7 +207,7 @@ export default function ProPage() {
                 . Shuningdek quyida so&apos;rov qoldirishingiz mumkin.
               </>
             ) : (
-              "Quyida aloqa ma'lumotingizni qoldiring — Admin paneldan 1 bosishda 30 kunlik PRO obunangiz yoqiladi (Telegram bog'lanish keyinroq Admin sozlamalaridan qo'shiladi)."
+              "Quyida aloqa ma'lumotingizni qoldiring — administratorimiz tez orada siz bilan bog'lanib, 30 kunlik PRO obunangizni faollashtirib beradi."
             )}
           </p>
         </div>

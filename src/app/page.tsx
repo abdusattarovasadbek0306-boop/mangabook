@@ -99,13 +99,23 @@ export default async function HomePage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <Link
-                    href={`/manga/${hero.slug}/1`}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 px-5 py-2.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-110 transition"
-                  >
-                    <BookOpen className="w-4 h-4" />
-                    1-bobdan o&apos;qish
-                  </Link>
+                  {hero.chapter_count > 0 ? (
+                    <Link
+                      href={`/manga/${hero.slug}/1`}
+                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 px-5 py-2.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-110 transition"
+                    >
+                      <BookOpen className="w-4 h-4" />
+                      1-bobdan o&apos;qish
+                    </Link>
+                  ) : (
+                    <Link
+                      href={`/manga/${hero.slug}`}
+                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 px-5 py-2.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-110 transition"
+                    >
+                      <BookOpen className="w-4 h-4" />
+                      Tez kunda — Batafsil
+                    </Link>
+                  )}
                   <Link
                     href={`/manga/${hero.slug}`}
                     className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800/70 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 transition"
@@ -237,7 +247,8 @@ export default async function HomePage() {
               Bepul foydalanuvchilar kuniga <strong>{dailyLimit} ta bob</strong> o&apos;qiy
               oladi. PRO obunachilar esa kuniga{" "}
               <span className="inline-flex items-center gap-1 font-bold text-amber-300">
-                <InfinityIcon className="w-4 h-4" /> cheksiz boblar
+                <InfinityIcon className="w-4 h-4" />
+                <span>cheksiz boblar</span>
               </span>
               , reklamasiz rejim va maxsus PRO belgiga ega bo&apos;ladi!
             </p>

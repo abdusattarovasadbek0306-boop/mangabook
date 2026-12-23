@@ -121,7 +121,8 @@ export function ReaderClient({
             </Link>
             <div className="min-w-0">
               <p className="text-xs sm:text-sm font-bold text-white truncate">
-                {data?.series?.title || "Yuklanmoqda..."}
+                {data?.series?.title ||
+                  (loading ? "Yuklanmoqda..." : "Bob topilmadi")}
               </p>
               <p className="text-[11px] text-slate-400">
                 {chapterNumber}-bob

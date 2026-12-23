@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
@@ -25,6 +25,28 @@ export function Navbar({ genres }: { genres: GenreItem[] }) {
   const [search, setSearch] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [genreMenuOpen, setGenreMenuOpen] = useState(false);
+  const genreMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!genreMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        genreMenuRef.current &&
+        !genreMenuRef.current.contains(e.target as Node)
+      ) {
+        setGenreMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setGenreMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [genreMenuOpen]);
 
   // Hide global navbar inside vertical reader for full-screen immersion
   if (pathname && /^\/manga\/[^/]+\/[^/]+$/.test(pathname)) {
@@ -85,18 +107,19 @@ export function Navbar({ genres }: { genres: GenreItem[] }) {
           </Link>
 
           {/* Genres dropdown */}
-          <div
-            className="relative"
-            onMouseEnter={() => setGenreMenuOpen(true)}
-            onMouseLeave={() => setGenreMenuOpen(false)}
-          >
+          <div ref={genreMenuRef} className="relative">
             <button
               type="button"
+              aria-expanded={genreMenuOpen}
               onClick={() => setGenreMenuOpen((v) => !v)}
               className="flex items-center gap-1 px-3 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/40 transition"
             >
               Janrlar
-              <ChevronDown className="w-4 h-4 opacity-70" />
+              <ChevronDown
+                className={`w-4 h-4 opacity-70 transition-transform ${
+                  genreMenuOpen ? "rotate-180" : ""
+                }`}
+              />
             </button>
             {genreMenuOpen && (
               <div className="absolute left-0 top-full pt-1.5 w-72">
@@ -168,7 +191,7 @@ export function Navbar({ genres }: { genres: GenreItem[] }) {
           </form>
 
           {/* Daily Limit / PRO Pill */}
-          {quota && (
+          {quota ? (
             <Link
               href="/pro"
               title={
@@ -198,6 +221,11 @@ export function Navbar({ genres }: { genres: GenreItem[] }) {
                 </>
               )}
             </Link>
+          ) : (
+            <div
+              aria-hidden="true"
+              className="hidden sm:inline-flex h-[30px] w-[86px] rounded-xl bg-slate-800/40"
+            />
           )}
 
           {/* User Account */}
