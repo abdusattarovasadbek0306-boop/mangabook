@@ -24,7 +24,7 @@ import { useAuth } from "./AuthProvider";
 import type { GenreItem, SeriesCardItem } from "@/lib/types";
 import {
   convertPdfToImages,
-  compressOversizedImage,
+  optimizeUploadedImage,
   isImageFile,
   isPdfFile,
 } from "@/lib/pdf-client";
@@ -97,6 +97,9 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
   const [uploadProgress, setUploadProgress] = useState("");
   const [chapterError, setChapterError] = useState("");
   const [chapterSuccess, setChapterSuccess] = useState("");
+  const [chaptersList, setChaptersList] = useState<
+    { id: number; chapter_number: number; title: string; views: number }[]
+  >([]);
   const chapterFileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Settings Form
@@ -149,11 +152,31 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
     }
   }, [cSeriesId]);
 
+  const loadChapters = useCallback(async (seriesId: string) => {
+    if (!seriesId) {
+      setChaptersList([]);
+      return;
+    }
+    const res = await fetch(
+      `/api/admin/chapters?series_id=${encodeURIComponent(seriesId)}`
+    );
+    if (res.ok) {
+      const d = await res.json();
+      setChaptersList(d.chapters || []);
+    }
+  }, []);
+
   useEffect(() => {
     if (user?.role === "admin") {
       loadAll();
     }
   }, [user, loadAll]);
+
+  useEffect(() => {
+    if (user?.role === "admin" && cSeriesId) {
+      loadChapters(cSeriesId);
+    }
+  }, [user, cSeriesId, loadChapters]);
 
   if (loading) {
     return (
@@ -304,17 +327,23 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
           );
           preparedPages.push(...pdfPages);
         } else {
-          if (f.size > 2.4 * 1024 * 1024) {
-            setUploadProgress(`Katta rasm siqilmoqda: ${f.name}...`);
-          }
-          const ready = await compressOversizedImage(f);
-          preparedPages.push(ready);
+          setUploadProgress(`Rasm optimallashtirilmoqda: ${f.name}...`);
+          const optimized = await optimizeUploadedImage(
+            f,
+            preparedPages.length + 1
+          );
+          preparedPages.push(...optimized);
         }
       }
 
       if (preparedPages.length === 0) {
         throw new Error("Yuklash uchun sahifa topilmadi");
       }
+
+      const totalOptimizedMb = (
+        preparedPages.reduce((sum, f) => sum + f.size, 0) /
+        (1024 * 1024)
+      ).toFixed(2);
 
       // Split into <= 2.5 MB batches so Vercel's 4.5 MB payload limit is never exceeded
       const MAX_BATCH_BYTES = 2.5 * 1024 * 1024;
@@ -365,7 +394,7 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
         uploaded += batch.length;
       }
 
-      const okMsg = `${cNum}-bob muvaffaqiyatli yuklandi (${preparedPages.length} ta sahifa)!`;
+      const okMsg = `${cNum}-bob muvaffaqiyatli yuklandi (${preparedPages.length} ta sahifa, siqilgan hajm: ${totalOptimizedMb} MB)!`;
       setChapterSuccess(okMsg);
       showToast("ok", okMsg);
       setCNum("");
@@ -375,7 +404,7 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
       if (chapterFileInputRef.current) {
         chapterFileInputRef.current.value = "";
       }
-      await loadAll();
+      await Promise.all([loadAll(), loadChapters(cSeriesId)]);
     } catch (err) {
       console.error("Chapter upload error:", err);
       const errMsg =
@@ -386,6 +415,22 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
       showToast("err", errMsg);
     } finally {
       setBusyChapter(false);
+    }
+  };
+
+  const handleDeleteChapter = async (id: number, chapterNumber: number) => {
+    if (!confirm(`${chapterNumber}-bobni o'chirasizmi?`)) return;
+    const res = await fetch("/api/admin/chapters", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    if (res.ok) {
+      showToast("ok", `${chapterNumber}-bob o'chirildi`);
+      await Promise.all([loadAll(), loadChapters(cSeriesId)]);
+    } else {
+      const d = await res.json().catch(() => ({}));
+      showToast("err", d.error || "Bob o'chirilmadi");
     }
   };
 
@@ -776,9 +821,10 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
 
       {/* TAB 2: UPLOAD CHAPTER */}
       {tab === "chapters" && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <form
           onSubmit={handleUploadChapter}
-          className="max-w-2xl rounded-2xl border border-slate-800 bg-[#131926] p-6 space-y-5"
+          className="lg:col-span-7 rounded-2xl border border-slate-800 bg-[#131926] p-6 space-y-5"
         >
           <div>
             <h2 className="text-lg font-extrabold text-white flex items-center gap-2">
@@ -908,6 +954,52 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
               : "Bobni joylash"}
           </button>
         </form>
+
+        {/* Uploaded Chapters List */}
+        <div className="lg:col-span-5 rounded-2xl border border-slate-800 bg-[#131926] overflow-hidden">
+          <div className="border-b border-slate-800 px-5 py-4 flex items-center justify-between">
+            <h3 className="text-sm font-extrabold text-white">
+              Yuklangan boblar ({chaptersList.length})
+            </h3>
+            <span className="text-[11px] text-slate-400">
+              Qayta yuklash uchun o&apos;chirish mumkin
+            </span>
+          </div>
+          {chaptersList.length === 0 ? (
+            <p className="p-5 text-xs text-slate-400">
+              Tanlangan manhuada hozircha boblar yo&apos;q.
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-800/70 max-h-[480px] overflow-y-auto">
+              {chaptersList.map((ch) => (
+                <div
+                  key={ch.id}
+                  className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-800/30"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-white truncate">
+                      {ch.chapter_number}-bob
+                      {ch.title ? ` — ${ch.title}` : ""}
+                    </p>
+                    <p className="text-[11px] text-slate-400">
+                      {ch.views} marta ko&apos;rilgan
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteChapter(ch.id, ch.chapter_number)}
+                    className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 transition"
+                    title="Bobni o'chirish"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    O&apos;chirish
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        </div>
       )}
 
       {/* TAB 3: USERS & PRO */}

@@ -355,12 +355,14 @@ export function ReaderClient({
               style={{ filter: `brightness(${brightness}%)` }}
             >
               <div className="flex flex-col">
-                {(data.pages || []).map((p) => (
+                {(data.pages || []).map((p, pageIdx) => (
                   <img
                     key={p.id}
                     src={p.image_url}
                     alt={`${data.series?.title} ${chapterNumber}-bob ${p.page_number}-sahifa`}
-                    loading="lazy"
+                    loading={pageIdx < 2 ? "eager" : "lazy"}
+                    fetchPriority={pageIdx === 0 ? "high" : "auto"}
+                    decoding="async"
                     className="w-full h-auto block select-none bg-[#0b0f19]"
                   />
                 ))}

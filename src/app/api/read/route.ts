@@ -42,11 +42,18 @@ export async function POST(request: Request) {
     if (isSupabaseConfigured()) {
       await ensureSupabaseSeeded();
       const sb = getSupabase();
-      const { data: sRow } = await sb
-        .from("series")
-        .select("id, title, slug, cover_url, views")
-        .eq("slug", String(seriesSlug))
-        .maybeSingle();
+
+      const [{ data: sRow }, user, guestInfo, settings] = await Promise.all([
+        sb
+          .from("series")
+          .select("id, title, slug, cover_url, views")
+          .eq("slug", String(seriesSlug))
+          .maybeSingle(),
+        getCurrentUser(),
+        getOrCreateGuestKey(),
+        getSettingsAsync(),
+      ]);
+
       if (!sRow) {
         return NextResponse.json({ error: "Manhua topilmadi" }, { status: 404 });
       }
@@ -58,12 +65,20 @@ export async function POST(request: Request) {
         views: Number(sRow.views || 0),
       };
 
-      const { data: chRow } = await sb
+      const { data: allCh } = await sb
         .from("chapters")
         .select("id, series_id, chapter_number, title, views, created_at")
         .eq("series_id", series.id)
-        .eq("chapter_number", num)
-        .maybeSingle();
+        .order("chapter_number", { ascending: true });
+
+      const chapterRows = allCh || [];
+      allChapters = chapterRows.map((c) => ({
+        id: Number(c.id),
+        chapter_number: Number(c.chapter_number),
+        title: String(c.title || ""),
+      }));
+
+      const chRow = chapterRows.find((c) => Number(c.chapter_number) === num);
       if (!chRow) {
         return NextResponse.json({ error: "Bob topilmadi" }, { status: 404 });
       }
@@ -76,38 +91,111 @@ export async function POST(request: Request) {
         created_at: String(chRow.created_at || ""),
       };
 
-      const { data: allCh } = await sb
-        .from("chapters")
-        .select("id, chapter_number, title")
-        .eq("series_id", series.id)
-        .order("chapter_number", { ascending: true });
-      allChapters = (allCh || []).map((c) => ({
-        id: Number(c.id),
-        chapter_number: Number(c.chapter_number),
-        title: String(c.title || ""),
+      const idx = allChapters.findIndex((c) => c.id === chapter!.id);
+      const prevChapter = idx > 0 ? allChapters[idx - 1].chapter_number : null;
+      const nextChapter =
+        idx >= 0 && idx < allChapters.length - 1
+          ? allChapters[idx + 1].chapter_number
+          : null;
+
+      const { guestId, isNew } = guestInfo;
+      const attachGuestCookie = (res: NextResponse) => {
+        if (isNew) {
+          res.cookies.set(GUEST_COOKIE, guestId, {
+            httpOnly: true,
+            sameSite: "lax",
+            path: "/",
+            maxAge: 60 * 60 * 24 * 365,
+          });
+        }
+        return res;
+      };
+
+      const result = await checkAndRecordChapterRead(user, guestId, chapter.id);
+
+      if (!result.allowed) {
+        return attachGuestCookie(
+          NextResponse.json(
+            {
+              allowed: false,
+              reason: "DAILY_LIMIT_REACHED",
+              series,
+              chapter: {
+                id: chapter.id,
+                chapter_number: chapter.chapter_number,
+                title: chapter.title,
+              },
+              allChapters,
+              prevChapter,
+              nextChapter,
+              quota: result.quota,
+              proPrice: settings.pro_price || "20 000",
+              telegramUsername: settings.telegram_username || "",
+              isLoggedIn: Boolean(user),
+            },
+            { status: 403 }
+          )
+        );
+      }
+
+      const [{ data: pRows }] = await Promise.all([
+        sb
+          .from("chapter_pages")
+          .select("id, page_number, image_url")
+          .eq("chapter_id", chapter.id)
+          .order("page_number", { ascending: true }),
+        sb
+          .from("chapters")
+          .update({ views: (chapter.views || 0) + 1 })
+          .eq("id", chapter.id),
+        sb
+          .from("series")
+          .update({ views: (series.views || 0) + 1 })
+          .eq("id", series.id),
+      ]);
+
+      const pages = (pRows || []).map((p) => ({
+        id: Number(p.id),
+        page_number: Number(p.page_number),
+        image_url: String(p.image_url),
       }));
-    } else {
-      const db = getDb();
-      series = db
-        .prepare("SELECT id, title, slug, cover_url FROM series WHERE slug = ?")
-        .get(String(seriesSlug)) as typeof series;
-      if (!series) {
-        return NextResponse.json({ error: "Manhua topilmadi" }, { status: 404 });
-      }
-      chapter = db
-        .prepare(
-          "SELECT id, series_id, chapter_number, title, views, created_at FROM chapters WHERE series_id = ? AND chapter_number = ?"
-        )
-        .get(series.id, num) as typeof chapter;
-      if (!chapter) {
-        return NextResponse.json({ error: "Bob topilmadi" }, { status: 404 });
-      }
-      allChapters = db
-        .prepare(
-          "SELECT id, chapter_number, title FROM chapters WHERE series_id = ? ORDER BY chapter_number ASC"
-        )
-        .all(series.id) as typeof allChapters;
+
+      return attachGuestCookie(
+        NextResponse.json({
+          allowed: true,
+          newlyConsumed: result.newlyConsumed,
+          series,
+          chapter,
+          pages,
+          allChapters,
+          prevChapter,
+          nextChapter,
+          quota: result.quota,
+          proPrice: settings.pro_price || "20 000",
+        })
+      );
     }
+
+    const db = getDb();
+    series = db
+      .prepare("SELECT id, title, slug, cover_url FROM series WHERE slug = ?")
+      .get(String(seriesSlug)) as typeof series;
+    if (!series) {
+      return NextResponse.json({ error: "Manhua topilmadi" }, { status: 404 });
+    }
+    chapter = db
+      .prepare(
+        "SELECT id, series_id, chapter_number, title, views, created_at FROM chapters WHERE series_id = ? AND chapter_number = ?"
+      )
+      .get(series.id, num) as typeof chapter;
+    if (!chapter) {
+      return NextResponse.json({ error: "Bob topilmadi" }, { status: 404 });
+    }
+    allChapters = db
+      .prepare(
+        "SELECT id, chapter_number, title FROM chapters WHERE series_id = ? ORDER BY chapter_number ASC"
+      )
+      .all(series.id) as typeof allChapters;
 
     const idx = allChapters.findIndex((c) => c.id === chapter!.id);
     const prevChapter = idx > 0 ? allChapters[idx - 1].chapter_number : null;
@@ -158,43 +246,17 @@ export async function POST(request: Request) {
       );
     }
 
-    let pages: { id: number; page_number: number; image_url: string }[] = [];
-    if (isSupabaseConfigured()) {
-      const sb = getSupabase();
-      await Promise.all([
-        sb
-          .from("chapters")
-          .update({ views: (chapter.views || 0) + 1 })
-          .eq("id", chapter.id),
-        sb
-          .from("series")
-          .update({ views: (series.views || 0) + 1 })
-          .eq("id", series.id),
-      ]);
-      const { data: pRows } = await sb
-        .from("chapter_pages")
-        .select("id, page_number, image_url")
-        .eq("chapter_id", chapter.id)
-        .order("page_number", { ascending: true });
-      pages = (pRows || []).map((p) => ({
-        id: Number(p.id),
-        page_number: Number(p.page_number),
-        image_url: String(p.image_url),
-      }));
-    } else {
-      const db = getDb();
-      db.prepare("UPDATE chapters SET views = views + 1 WHERE id = ?").run(
-        chapter.id
-      );
-      db.prepare("UPDATE series SET views = views + 1 WHERE id = ?").run(
-        series.id
-      );
-      pages = db
-        .prepare(
-          "SELECT id, page_number, image_url FROM chapter_pages WHERE chapter_id = ? ORDER BY page_number ASC"
-        )
-        .all(chapter.id) as typeof pages;
-    }
+    db.prepare("UPDATE chapters SET views = views + 1 WHERE id = ?").run(
+      chapter.id
+    );
+    db.prepare("UPDATE series SET views = views + 1 WHERE id = ?").run(
+      series.id
+    );
+    const pages = db
+      .prepare(
+        "SELECT id, page_number, image_url FROM chapter_pages WHERE chapter_id = ? ORDER BY page_number ASC"
+      )
+      .all(chapter.id) as { id: number; page_number: number; image_url: string }[];
 
     return attachGuestCookie(
       NextResponse.json({

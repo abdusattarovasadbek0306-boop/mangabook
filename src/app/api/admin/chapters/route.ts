@@ -5,6 +5,73 @@ import { getCurrentUser } from "@/lib/auth";
 import { uploadImageAsset } from "@/lib/storage";
 import { isSupabaseConfigured, getSupabase } from "@/lib/supabase";
 
+export async function GET(request: Request) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "admin") {
+    return NextResponse.json({ error: "Faqat admin uchun" }, { status: 403 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  const seriesId = Number(searchParams.get("series_id"));
+  if (!Number.isFinite(seriesId)) {
+    return NextResponse.json({ chapters: [] });
+  }
+
+  if (isSupabaseConfigured()) {
+    const sb = getSupabase();
+    const { data: rows } = await sb
+      .from("chapters")
+      .select("id, chapter_number, title, views, created_at")
+      .eq("series_id", seriesId)
+      .order("chapter_number", { ascending: false });
+    return NextResponse.json({ chapters: rows || [] });
+  }
+
+  const db = getDb();
+  const rows = db
+    .prepare(
+      "SELECT id, chapter_number, title, views, created_at FROM chapters WHERE series_id = ? ORDER BY chapter_number DESC"
+    )
+    .all(seriesId);
+  return NextResponse.json({ chapters: rows });
+}
+
+export async function DELETE(request: Request) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "admin") {
+    return NextResponse.json({ error: "Faqat admin uchun" }, { status: 403 });
+  }
+
+  try {
+    const { id } = await request.json();
+    const chapterId = Number(id);
+    if (!Number.isFinite(chapterId)) {
+      return NextResponse.json({ error: "Noto'g'ri bob ID" }, { status: 400 });
+    }
+
+    if (isSupabaseConfigured()) {
+      const sb = getSupabase();
+      await sb.from("chapter_pages").delete().eq("chapter_id", chapterId);
+      const { error } = await sb.from("chapters").delete().eq("id", chapterId);
+      if (error) {
+        return NextResponse.json({ error: error.message }, { status: 500 });
+      }
+      return NextResponse.json({ ok: true });
+    }
+
+    const db = getDb();
+    db.prepare("DELETE FROM chapter_pages WHERE chapter_id = ?").run(chapterId);
+    db.prepare("DELETE FROM chapters WHERE id = ?").run(chapterId);
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("Delete chapter error:", err);
+    return NextResponse.json(
+      { error: "Bobni o'chirishda xatolik yuz berdi" },
+      { status: 500 }
+    );
+  }
+}
+
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user || user.role !== "admin") {

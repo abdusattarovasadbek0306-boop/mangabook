@@ -1,9 +1,13 @@
 "use client";
 
-const MAX_SINGLE_IMAGE_BYTES = 2.4 * 1024 * 1024;
-const TARGET_PDF_WIDTH = 1200;
-const MAX_PDF_SCALE = 2.0;
-const MAX_IMAGE_WIDTH = 1600;
+const MAX_SINGLE_IMAGE_BYTES = 1.8 * 1024 * 1024;
+const OPTIMIZE_IMAGE_THRESHOLD_BYTES = 350 * 1024;
+const TARGET_PDF_WIDTH = 900;
+const MAX_PDF_SCALE = 1.75;
+const MAX_IMAGE_WIDTH = 960;
+const MAX_SLICE_HEIGHT = 1800;
+const SLICE_TRIGGER_HEIGHT = 2400;
+const WEBP_QUALITY = 0.76;
 
 function canvasToBlob(
   canvas: HTMLCanvasElement,
@@ -18,7 +22,7 @@ function canvasToBlob(
 async function encodeCanvasToFile(
   canvas: HTMLCanvasElement,
   baseName: string,
-  quality = 0.85
+  quality = WEBP_QUALITY
 ): Promise<File> {
   let blob = await canvasToBlob(canvas, "image/webp", quality);
   let ext = "webp";
@@ -34,15 +38,59 @@ async function encodeCanvasToFile(
     throw new Error("Sahifani rasmga o'girishda xatolik yuz berdi");
   }
 
-  // If still larger than 2.4 MB, re-encode with lower quality
   if (blob.size > MAX_SINGLE_IMAGE_BYTES) {
-    const smaller = await canvasToBlob(canvas, mime, 0.68);
+    const smaller = await canvasToBlob(canvas, mime, 0.62);
     if (smaller && smaller.size < blob.size) {
       blob = smaller;
     }
   }
 
   return new File([blob], `${baseName}.${ext}`, { type: mime });
+}
+
+/**
+ * Slices an ultra-tall canvas (e.g., long-strip webtoon page) into seamless vertical strips
+ * so the reader loads the first screen almost instantly without altering visual format.
+ */
+async function sliceCanvasToFiles(
+  sourceCanvas: HTMLCanvasElement,
+  startIndex: number
+): Promise<File[]> {
+  const { width, height } = sourceCanvas;
+  if (height <= SLICE_TRIGGER_HEIGHT) {
+    const seq = String(startIndex).padStart(3, "0");
+    const file = await encodeCanvasToFile(sourceCanvas, `page-${seq}`);
+    return [file];
+  }
+
+  const files: File[] = [];
+  let y = 0;
+  let idx = startIndex;
+
+  while (y < height) {
+    const sliceH = Math.min(MAX_SLICE_HEIGHT, height - y);
+    const sliceCanvas = document.createElement("canvas");
+    sliceCanvas.width = width;
+    sliceCanvas.height = sliceH;
+
+    const sctx = sliceCanvas.getContext("2d", { alpha: false });
+    if (!sctx) {
+      throw new Error("Brauzer canvas yaratishni qo'llab-quvvatlamadi");
+    }
+    sctx.fillStyle = "#ffffff";
+    sctx.fillRect(0, 0, width, sliceH);
+    sctx.drawImage(sourceCanvas, 0, y, width, sliceH, 0, 0, width, sliceH);
+
+    const seq = String(idx).padStart(3, "0");
+    files.push(await encodeCanvasToFile(sliceCanvas, `page-${seq}`));
+
+    sliceCanvas.width = 0;
+    sliceCanvas.height = 0;
+    y += sliceH;
+    idx++;
+  }
+
+  return files;
 }
 
 export function isPdfFile(file: File): boolean {
@@ -57,7 +105,8 @@ export function isImageFile(file: File): boolean {
 }
 
 /**
- * Renders every page of a PDF file into optimized WebP/JPEG images in the browser.
+ * Renders every page of a PDF file into lightweight, sharp WebP/JPEG images in the browser,
+ * automatically slicing ultra-tall webtoon pages for fast progressive loading.
  */
 export async function convertPdfToImages(
   pdfFile: File,
@@ -68,7 +117,9 @@ export async function convertPdfToImages(
   pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
   const arrayBuffer = await pdfFile.arrayBuffer();
-  const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
+  const loadingTask = pdfjsLib.getDocument({
+    data: new Uint8Array(arrayBuffer),
+  });
   const pdf = await loadingTask.promise;
 
   const totalPages = pdf.numPages;
@@ -77,6 +128,7 @@ export async function convertPdfToImages(
   }
 
   const images: File[] = [];
+  let nextSeq = startIndex;
 
   for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
     onProgress?.(pageNum, totalPages);
@@ -85,20 +137,19 @@ export async function convertPdfToImages(
     const baseViewport = page.getViewport({ scale: 1 });
     const desiredScale = Math.min(
       MAX_PDF_SCALE,
-      Math.max(1, TARGET_PDF_WIDTH / Math.max(baseViewport.width, 1))
+      Math.max(0.75, TARGET_PDF_WIDTH / Math.max(baseViewport.width, 1))
     );
     const viewport = page.getViewport({ scale: desiredScale });
 
     const canvas = document.createElement("canvas");
-    canvas.width = Math.round(viewport.width);
-    canvas.height = Math.round(viewport.height);
+    canvas.width = Math.max(1, Math.round(viewport.width));
+    canvas.height = Math.max(1, Math.round(viewport.height));
 
     const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) {
       throw new Error("Brauzer canvas yaratishni qo'llab-quvvatlamadi");
     }
 
-    // Fill white background so transparent PDF pages don't turn black
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -108,11 +159,10 @@ export async function convertPdfToImages(
       canvas,
     }).promise;
 
-    const seq = String(startIndex + pageNum - 1).padStart(3, "0");
-    const file = await encodeCanvasToFile(canvas, `page-${seq}`, 0.85);
-    images.push(file);
+    const sliced = await sliceCanvasToFiles(canvas, nextSeq);
+    images.push(...sliced);
+    nextSeq += sliced.length;
 
-    // Release memory immediately for large chapters
     page.cleanup();
     canvas.width = 0;
     canvas.height = 0;
@@ -123,34 +173,55 @@ export async function convertPdfToImages(
 }
 
 /**
- * Compresses an oversized single image (> 2.4 MB) so it stays safely under Vercel's 4.5 MB payload limit.
+ * Optimizes uploaded images into lightweight WebP (<= 960px wide) and slices ultra-tall webtoon strips
+ * so chapters open fast without breaking layout or quality.
  */
-export async function compressOversizedImage(file: File): Promise<File> {
-  if (file.size <= MAX_SINGLE_IMAGE_BYTES) return file;
+export async function optimizeUploadedImage(
+  file: File,
+  startIndex: number
+): Promise<File[]> {
+  // Already tiny WebP image? Keep as-is without re-encoding
+  if (
+    file.type === "image/webp" &&
+    file.size <= OPTIMIZE_IMAGE_THRESHOLD_BYTES
+  ) {
+    return [file];
+  }
 
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error(`"${file.name}" rasmini o'qib bo'lmadi`));
+      el.onerror = () =>
+        reject(new Error(`"${file.name}" rasmini o'qib bo'lmadi`));
       el.src = url;
     });
+
+    const needsResize = img.naturalWidth > MAX_IMAGE_WIDTH;
+    const needsSlice = img.naturalHeight > SLICE_TRIGGER_HEIGHT;
+    const needsCompress = file.size > OPTIMIZE_IMAGE_THRESHOLD_BYTES;
+
+    if (!needsResize && !needsSlice && !needsCompress) {
+      return [file];
+    }
 
     const scale = Math.min(1, MAX_IMAGE_WIDTH / Math.max(img.naturalWidth, 1));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
 
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return file;
+    const ctx = canvas.getContext("2d", { alpha: false });
+    if (!ctx) return [file];
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-    const baseName = file.name.replace(/\.[^.]+$/, "");
-    const compressed = await encodeCanvasToFile(canvas, baseName, 0.82);
+    const out = await sliceCanvasToFiles(canvas, startIndex);
     canvas.width = 0;
     canvas.height = 0;
-    return compressed;
+    return out;
   } finally {
     URL.revokeObjectURL(url);
   }
