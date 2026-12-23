@@ -48,21 +48,35 @@ function formatCountdown(totalSec: number): string {
 export function ReaderClient({
   seriesSlug,
   chapterNumber,
+  initialData,
 }: {
   seriesSlug: string;
   chapterNumber: string;
+  initialData?: ReadResponse;
 }) {
   const router = useRouter();
   const { setQuotaDirectly } = useAuth();
-  const [data, setData] = useState<ReadResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<ReadResponse | null>(initialData ?? null);
+  const [loading, setLoading] = useState(!initialData);
   const [widthMode, setWidthMode] = useState<"normal" | "wide" | "compact">(
     "normal"
   );
   const [brightness, setBrightness] = useState(100);
-  const [countdown, setCountdown] = useState<number>(0);
+  const [countdown, setCountdown] = useState<number>(
+    initialData?.quota?.reset_in_seconds ?? 0
+  );
 
   useEffect(() => {
+    if (initialData) {
+      setData(initialData);
+      setLoading(false);
+      if (initialData.quota) {
+        setQuotaDirectly(initialData.quota);
+        setCountdown(initialData.quota.reset_in_seconds);
+      }
+      return;
+    }
+
     let active = true;
     setLoading(true);
     fetch("/api/read", {
@@ -89,7 +103,7 @@ export function ReaderClient({
     return () => {
       active = false;
     };
-  }, [seriesSlug, chapterNumber, setQuotaDirectly]);
+  }, [seriesSlug, chapterNumber, initialData, setQuotaDirectly]);
 
   useEffect(() => {
     if (countdown <= 0) return;

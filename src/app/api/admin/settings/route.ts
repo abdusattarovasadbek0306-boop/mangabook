@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { getCurrentUser, getSettingsAsync } from "@/lib/auth";
+import {
+  clearSettingsCache,
+  getCurrentUser,
+  getSettingsAsync,
+} from "@/lib/auth";
 import { isSupabaseConfigured, getSupabase } from "@/lib/supabase";
 
 export async function GET() {
@@ -34,6 +38,7 @@ export async function PATCH(request: Request) {
       .map((key) => ({ key, value: String(body[key]).trim() }));
     if (rows.length > 0) {
       await sb.from("settings").upsert(rows, { onConflict: "key" });
+      clearSettingsCache();
     }
     return NextResponse.json({ ok: true, settings: await getSettingsAsync() });
   }

@@ -68,7 +68,9 @@ async function sliceCanvasToFiles(
   let idx = startIndex;
 
   while (y < height) {
-    const sliceH = Math.min(MAX_SLICE_HEIGHT, height - y);
+    const remaining = height - y;
+    const sliceH =
+      remaining <= MAX_SLICE_HEIGHT + 300 ? remaining : MAX_SLICE_HEIGHT;
     const sliceCanvas = document.createElement("canvas");
     sliceCanvas.width = width;
     sliceCanvas.height = sliceH;

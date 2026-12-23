@@ -24,13 +24,24 @@ export function isProActive(proUntil: string | null | undefined): boolean {
   return new Date(proUntil).getTime() > Date.now();
 }
 
+let cachedSettings: { data: Record<string, string>; expiresAt: number } | null =
+  null;
+
+export function clearSettingsCache(): void {
+  cachedSettings = null;
+}
+
 export async function getSettingsAsync(): Promise<Record<string, string>> {
   if (isSupabaseConfigured()) {
+    if (cachedSettings && cachedSettings.expiresAt > Date.now()) {
+      return cachedSettings.data;
+    }
     await ensureSupabaseSeeded();
     const sb = getSupabase();
     const { data } = await sb.from("settings").select("key, value");
     const map: Record<string, string> = {};
     for (const r of data || []) map[r.key] = r.value;
+    cachedSettings = { data: map, expiresAt: Date.now() + 30_000 };
     return map;
   }
   return getSqliteSettings();

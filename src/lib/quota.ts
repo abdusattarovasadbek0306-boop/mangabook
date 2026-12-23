@@ -28,12 +28,30 @@ export function buildReaderKey(user: AuthUser | null, guestId: string): string {
 
 export async function getQuotaStatus(
   user: AuthUser | null,
-  guestId: string
+  guestId: string,
+  dailyLimitOverride?: number
 ): Promise<QuotaStatus> {
-  const dailyLimit = await getDailyFreeLimit();
+  const dailyLimit =
+    dailyLimitOverride && Number.isFinite(dailyLimitOverride) && dailyLimitOverride > 0
+      ? dailyLimitOverride
+      : await getDailyFreeLimit();
   const today = getTashkentDateString();
-  const readerKey = buildReaderKey(user, guestId);
+  const isPro = Boolean(user?.is_pro);
 
+  // PRO users have unlimited reads — no need to query daily_reads table at all
+  if (isPro) {
+    return {
+      is_pro: true,
+      daily_limit: dailyLimit,
+      used_today: 0,
+      remaining: -1,
+      read_chapter_ids_today: [],
+      reset_in_seconds: getSecondsUntilTashkentMidnight(),
+      date_tashkent: today,
+    };
+  }
+
+  const readerKey = buildReaderKey(user, guestId);
   let readIds: number[] = [];
 
   if (isSupabaseConfigured()) {
@@ -55,13 +73,12 @@ export async function getQuotaStatus(
   }
 
   const used = readIds.length;
-  const isPro = Boolean(user?.is_pro);
 
   return {
-    is_pro: isPro,
+    is_pro: false,
     daily_limit: dailyLimit,
     used_today: used,
-    remaining: isPro ? -1 : Math.max(0, dailyLimit - used),
+    remaining: Math.max(0, dailyLimit - used),
     read_chapter_ids_today: readIds,
     reset_in_seconds: getSecondsUntilTashkentMidnight(),
     date_tashkent: today,
@@ -71,9 +88,10 @@ export async function getQuotaStatus(
 export async function checkAndRecordChapterRead(
   user: AuthUser | null,
   guestId: string,
-  chapterId: number
+  chapterId: number,
+  dailyLimitOverride?: number
 ): Promise<{ allowed: boolean; quota: QuotaStatus; newlyConsumed: boolean }> {
-  const status = await getQuotaStatus(user, guestId);
+  const status = await getQuotaStatus(user, guestId, dailyLimitOverride);
 
   if (status.is_pro) {
     return { allowed: true, quota: status, newlyConsumed: false };
@@ -105,6 +123,13 @@ export async function checkAndRecordChapterRead(
     ).run(readerKey, chapterId, status.date_tashkent);
   }
 
-  const updated = await getQuotaStatus(user, guestId);
+  const nextReadIds = [...status.read_chapter_ids_today, chapterId];
+  const nextUsed = nextReadIds.length;
+  const updated: QuotaStatus = {
+    ...status,
+    used_today: nextUsed,
+    remaining: Math.max(0, status.daily_limit - nextUsed),
+    read_chapter_ids_today: nextReadIds,
+  };
   return { allowed: true, quota: updated, newlyConsumed: true };
 }
