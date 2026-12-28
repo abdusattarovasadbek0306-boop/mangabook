@@ -4,7 +4,7 @@ import { getAllGenres, querySeries } from "@/lib/queries";
 export const dynamic = "force-dynamic";
 
 const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://mangabook-eight.vercel.app";
+  process.env.NEXT_PUBLIC_SITE_URL || "https://www.mangachi.uz";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [genres, series] = await Promise.all([
