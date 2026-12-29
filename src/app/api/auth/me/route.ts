@@ -19,7 +19,7 @@ export async function GET() {
     user,
     quota,
     settings: {
-      site_name: settings.site_name || "MANGABOOK",
+      site_name: settings.site_name || "MANGACHI",
       pro_price: settings.pro_price || "20 000",
       daily_free_limit: Number(settings.daily_free_limit || "7"),
       rating_scale: Number(settings.rating_scale || "10"),

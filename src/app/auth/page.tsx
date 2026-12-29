@@ -46,7 +46,7 @@ export default function AuthPage() {
         <div className="text-center space-y-2">
           <img
             src="/logo.jpg"
-            alt="MANGABOOK"
+            alt="MANGACHI"
             className="mx-auto h-16 w-16 rounded-2xl object-cover ring-2 ring-amber-400/40"
           />
           <h1 className="text-2xl font-extrabold text-white">

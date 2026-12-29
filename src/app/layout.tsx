@@ -20,8 +20,7 @@ export const metadata: Metadata = {
     canonical: "/",
   },
   title: {
-    default:
-      "MANGACHI (MANGABOOK) — O'zbek tilidagi Mangalar, Manhualar va Manhwalar",
+    default: "MANGACHI — O'zbek tilidagi Mangalar, Manhualar va Manhwalar",
     template: "%s | MANGACHI",
   },
   description:
@@ -38,7 +37,6 @@ export const metadata: Metadata = {
     "manga uzbekcha o'qish",
     "webtoon uz",
     "manhua o'zbek tilida",
-    "mangabook",
   ],
   robots: {
     index: true,
@@ -78,7 +76,7 @@ export default async function RootLayout({
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: "MANGACHI",
-    alternateName: ["Mangachi.uz", "MANGABOOK"],
+    alternateName: ["Mangachi.uz"],
     url: SITE_URL,
     inLanguage: "uz",
     potentialAction: {

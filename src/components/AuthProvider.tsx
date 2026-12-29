@@ -40,7 +40,7 @@ interface AuthContextValue {
 }
 
 const defaultSettings: SiteSettingsPublic = {
-  site_name: "MANGABOOK",
+  site_name: "MANGACHI",
   pro_price: "20 000",
   daily_free_limit: 7,
   rating_scale: 10,

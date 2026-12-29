@@ -17,13 +17,13 @@ export function Footer() {
           <div className="flex items-center gap-3">
             <img
               src="/logo.jpg"
-              alt="MANGABOOK"
+              alt="MANGACHI"
               className="h-11 w-11 rounded-xl object-cover ring-1 ring-amber-400/40"
             />
             <div>
               <div className="text-lg font-extrabold tracking-tight">
                 <span className="text-amber-400">MANGA</span>
-                <span className="text-sky-400">BOOK</span>
+                <span className="text-sky-400">CHI</span>
               </div>
               <p className="text-xs text-slate-400">
                 O&apos;zbek tilidagi zamonaviy manhua, manhwa va manga platformasi
@@ -55,7 +55,7 @@ export function Footer() {
         </div>
 
         <div className="mt-8 pt-6 border-t border-slate-800/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-          <p>© {new Date().getFullYear()} MANGABOOK. Barcha huquqlar himoyalangan.</p>
+          <p>© {new Date().getFullYear()} MANGACHI. Barcha huquqlar himoyalangan.</p>
           <p className="inline-flex items-center gap-1.5">
             <BookOpen className="w-3.5 h-3.5 text-sky-400" />
             Bepul: kuniga 7 bob • PRO: kuniga cheksiz boblar

@@ -220,7 +220,7 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
       const fd = new FormData();
       fd.append("title", sTitle);
       fd.append("alt_title", sAlt);
-      fd.append("author", sAuthor || "MANGABOOK");
+      fd.append("author", sAuthor || "MANGACHI");
       fd.append("type", sType);
       fd.append("status", sStatus);
       fd.append("release_year", sYear);
@@ -488,7 +488,7 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
         <div>
           <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-purple-400">
             <ShieldCheck className="w-4 h-4" />
-            MANGABOOK Boshqaruv Markazi
+            MANGACHI Boshqaruv Markazi
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white mt-0.5">
             Admin Panel
@@ -1199,7 +1199,7 @@ export function AdminClient({ genres }: { genres: GenreItem[] }) {
             <input
               value={setTelegram}
               onChange={(e) => setSetTelegram(e.target.value)}
-              placeholder="@mangabook_admin"
+              placeholder="@mangachi_admin"
               className="w-full rounded-xl border border-slate-800 bg-[#0b0f19] px-3.5 py-2.5 text-sm text-white"
             />
           </div>

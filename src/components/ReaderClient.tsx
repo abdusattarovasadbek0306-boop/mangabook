@@ -264,7 +264,7 @@ export function ReaderClient({
                 </h1>
                 <p className="text-sm text-slate-300 leading-relaxed">
                   <strong>{data.series?.title}</strong> — {chapterNumber}-bobni
-                  hoziroq o&apos;qish uchun <strong>MANGABOOK PRO</strong>{" "}
+                  hoziroq o&apos;qish uchun <strong>MANGACHI PRO</strong>{" "}
                   obunasiga o&apos;ting yoki limit yangilanishini kuting.
                 </p>
               </div>
@@ -287,7 +287,7 @@ export function ReaderClient({
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-2 font-extrabold text-amber-300">
                     <Crown className="w-5 h-5" />
-                    MANGABOOK PRO
+                    MANGACHI PRO
                   </span>
                   <span className="text-lg font-extrabold text-white">
                     {data.proPrice || "20 000"}{" "}

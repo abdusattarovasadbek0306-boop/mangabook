@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     const description = String(form.get("description") || "").trim();
     const type = String(form.get("type") || "Manhua");
     const status = String(form.get("status") || "Davom etmoqda");
-    const author = String(form.get("author") || "MANGABOOK").trim();
+    const author = String(form.get("author") || "MANGACHI").trim();
     const releaseYear = Number(form.get("release_year") || 2026);
     const rawRating = Number(form.get("rating"));
     const rating = Number.isFinite(rawRating)
@@ -96,7 +96,7 @@ export async function POST(request: Request) {
           slug,
           description:
             description ||
-            `${title} — MANGABOOK platformasida o'zbek tilida o'qing.`,
+            `${title} — MANGACHI platformasida o'zbek tilida o'qing.`,
           cover_url: coverUrl,
           type,
           status,
@@ -135,7 +135,7 @@ export async function POST(request: Request) {
           altTitle,
           slug,
           description ||
-            `${title} — MANGABOOK platformasida o'zbek tilida o'qing.`,
+            `${title} — MANGACHI platformasida o'zbek tilida o'qing.`,
           coverUrl,
           type,
           status,

@@ -51,7 +51,7 @@ export default function ProPage() {
       <div className="text-center space-y-3 max-w-2xl mx-auto">
         <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 border border-amber-400/30 px-3.5 py-1 text-xs font-extrabold text-amber-300">
           <Crown className="w-4 h-4" />
-          MANGABOOK PRO OBUNA
+          MANGACHI PRO OBUNA
         </div>
         <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
           Sevimli manhualaringizni{" "}
@@ -144,7 +144,7 @@ export default function ProPage() {
           <div className="space-y-4">
             <span className="text-lg font-extrabold text-amber-300 flex items-center gap-2">
               <Crown className="w-5 h-5 text-amber-400" />
-              MANGABOOK PRO
+              MANGACHI PRO
             </span>
             <div>
               <span className="text-4xl font-extrabold text-white">

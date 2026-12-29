@@ -25,7 +25,7 @@ const DIALOGUES: Record<number, [string, string, string]> = {
   ],
   4: [
     "Ajoyib! Yangi daraja ochildi va keyingi bobda katta sir oshkor bo'ladi...",
-    "Keyingi bobda davomi — MANGABOOK bilan birga qoling!",
+    "Keyingi bobda davomi — MANGACHI bilan birga qoling!",
     "Davomi bor...",
   ],
 };
@@ -125,7 +125,7 @@ export async function GET(
 
     <!-- Demo watermark banner at bottom -->
     <rect x="20" y="518" width="704" height="46" rx="10" fill="#090d16" fill-opacity="0.88" stroke="#1e293b" stroke-width="2"/>
-    <text x="42" y="547" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="600">MANGABOOK — Demo sahifa ${pNum} / 4 (Admin paneldan haqiqiy rasmlarni yuklashingiz mumkin)</text>
+    <text x="42" y="547" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="600">MANGACHI — Demo sahifa ${pNum} / 4 (Admin paneldan haqiqiy rasmlarni yuklashingiz mumkin)</text>
   </g>
 </svg>`;
 

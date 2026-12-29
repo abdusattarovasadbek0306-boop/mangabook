@@ -18,7 +18,7 @@ export async function generateMetadata({
     title: `${data.series.title} — O'zbek tilida o'qish`,
     description: data.series.description.slice(0, 160),
     openGraph: {
-      title: `${data.series.title} | MANGABOOK`,
+      title: `${data.series.title} | MANGACHI`,
       description: data.series.description.slice(0, 160),
       images: [{ url: data.series.cover_url }],
     },

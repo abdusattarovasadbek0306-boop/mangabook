@@ -67,7 +67,7 @@ export function Navbar({ genres }: { genres: GenreItem[] }) {
         <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
           <img
             src="/logo.jpg"
-            alt="MANGABOOK"
+            alt="MANGACHI"
             className="h-10 w-10 rounded-xl object-cover ring-1 ring-amber-400/40 group-hover:ring-sky-400 transition"
           />
           <div className="leading-none">
@@ -75,7 +75,7 @@ export function Navbar({ genres }: { genres: GenreItem[] }) {
               MANGA
             </span>
             <span className="text-lg font-extrabold tracking-tight bg-gradient-to-r from-sky-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent">
-              BOOK
+              CHI
             </span>
             <p className="text-[10px] font-medium text-slate-400 tracking-wider">
               MANHUA & MANHWA UZ

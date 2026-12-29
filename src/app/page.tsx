@@ -237,7 +237,7 @@ export default async function HomePage() {
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 border border-amber-400/30 px-3 py-1 text-xs font-bold text-amber-300">
               <Crown className="w-3.5 h-3.5" />
-              MANGABOOK PRO OBUNA
+              MANGACHI PRO OBUNA
             </div>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-white">
               Cheklovsiz o&apos;qing — oyiga atigi{" "}
